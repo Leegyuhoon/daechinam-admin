@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RefreshCw, FileSpreadsheet, Search, Plus, Trash2, ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
-import LoadingBar from './LoadingBar'
 import { downloadXlsx } from '../lib/xlsx'
 import PrintButton from './PrintButton'
 
@@ -14,9 +13,12 @@ const WINDOW = 60 // 사용 속도를 계산하는 최근 일수
 const norm = (s) => (s || '').replace(/\s+/g, '').toLowerCase()
 const fmt = (n) => Number(n).toLocaleString('ko-KR')
 const mmdd = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}` }
+const kst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` }
+const KIND = { out: '출고', in: '입고', set: '수량 수정', new: '등록', undo: '되돌림' }
 
 const STATUS = {
   out: { label: '품절', cls: 'bg-red-500/10 text-red-600', rank: 0 },
+  low: { label: '최소수량 이하', cls: 'bg-red-500/10 text-red-600', rank: 1 },
   order: { label: '발주 필요', cls: 'bg-red-500/10 text-red-600', rank: 1 },
   soon: { label: '주의', cls: 'bg-amber-500/15 text-amber-600', rank: 2 },
   ok: { label: '충분', cls: 'bg-teal-500/10 text-teal-600', rank: 3 },
@@ -41,8 +43,8 @@ function analyze(inventory, invLog, rows, now) {
     for (let i = 1; i < log.length; i++) {
       if (new Date(log[i].at).getTime() < since) continue
       const d = log[i].qty - log[i - 1].qty
-      if (d < 0) used += -d
-      else added += d
+      if (d < 0) { if (!log[i].undone) used += -d } // 스캔 후 '되돌리기'로 취소된 출고는 사용량으로 세지 않음
+      else if (log[i].kind !== 'undo') added += d
     }
     const first = log.length ? new Date(log[0].at).getTime() : now
     const observed = Math.min(WINDOW, Math.max(1, Math.ceil((now - first) / DAY)))
@@ -50,7 +52,9 @@ function analyze(inventory, invLog, rows, now) {
     const monthly = daily * 30
     const days = daily > 0 ? it.qty / daily : null
     let status
+    const minQ = it.minQty != null ? it.minQty : null
     if (it.qty <= 0) status = 'out'
+    else if (minQ != null && it.qty <= minQ) status = 'low'
     else if (used === 0) status = observed < 14 ? 'thin' : 'idle'
     else if (days <= 14) status = 'order'
     else if (days <= 30) status = 'soon'
@@ -58,7 +62,7 @@ function analyze(inventory, invLog, rows, now) {
     const buys = (buyBy.get(norm(it.site) + '|' + norm(it.name)) || []).slice().sort((a, b) => b.date.localeCompare(a.date))
     const priced = buys.find((b) => b.unitPrice != null || (b.amount != null && b.qty > 0))
     const unitPrice = priced ? (priced.unitPrice != null ? priced.unitPrice : Math.round(priced.amount / priced.qty)) : null
-    const suggest = status === 'out' || status === 'order' || status === 'soon' ? Math.max(1, Math.ceil(monthly - it.qty)) : 0
+    const suggest = status === 'low' && it.reorderQty > 0 ? it.reorderQty : status === 'out' || status === 'low' || status === 'order' || status === 'soon' ? Math.max(1, Math.ceil(monthly - it.qty)) : 0
     return {
       ...it, used, added, observed, daily, monthly, days, status, unitPrice,
       lastBuy: buys[0] ? buys[0].date : '', suggest,
@@ -112,7 +116,7 @@ function CompareBars({ list }) {
   )
 }
 
-const emptyForm = { id: null, siteId: '', name: '', qty: '', unit: '', note: '' }
+const emptyForm = { id: null, siteId: '', name: '', qty: '', unit: '', note: '', minQty: '', reorderQty: '' }
 
 export default function Inventory() {
   const navigate = useNavigate()
@@ -147,15 +151,13 @@ export default function Inventory() {
     if (!form.id && !form.siteId) { setNotice('현장을 선택해 주세요'); return }
     if (form.qty === '' || Number(form.qty) < 0) { setNotice('수량을 0 이상의 숫자로 입력해 주세요'); return }
     setSaving(true)
-    const ok = await run(() => api.upsertInventoryItem({ id: form.id, siteId: form.siteId, name: form.name, qty: Number(form.qty), unit: form.unit, note: form.note }))
+    const ok = await run(() => api.upsertInventoryItem({ id: form.id, siteId: form.siteId, name: form.name, qty: Number(form.qty), unit: form.unit, note: form.note, minQty: form.minQty, reorderQty: form.reorderQty }))
     setSaving(false)
     if (ok) setForm(null)
   }
   const openAdd = () => setForm({ ...emptyForm, siteId: (data?.sites || []).find((s) => s.name === site)?.id || '' })
-  const openEdit = (it) => setForm({ id: it.id, siteId: it.siteId, name: it.name, qty: String(it.qty), unit: it.unit || '', note: it.note || '' })
-  useEffect(() => {
-    load()
-  }, [])
+  const openEdit = (it) => setForm({ id: it.id, siteId: it.siteId, name: it.name, qty: String(it.qty), unit: it.unit || '', note: it.note || '', minQty: it.minQty != null ? String(it.minQty) : '', reorderQty: it.reorderQty != null ? String(it.reorderQty) : '' })
+  useEffect(load, [])
 
   const now = useMemo(() => Date.now(), [data])
   const items = useMemo(() => (data ? analyze(data.inventory || [], data.invLog || [], data.rows || [], now) : []), [data, now])
@@ -170,10 +172,14 @@ export default function Inventory() {
   const needList = scope.filter((i) => STATUS[i.status].rank <= 2).sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank || (a.days ?? 0) - (b.days ?? 0))
   const needCost = needList.reduce((s, i) => s + (i.suggestCost || 0), 0)
   const needNoPrice = needList.filter((i) => i.suggest > 0 && i.suggestCost == null).length
+  // 앱·이 화면에서 남긴 변동 기록(담당자·구분이 있는 것)만 최근순으로
+  const recentLog = useMemo(() => (data?.invLog || [])
+    .filter((l) => l.kind && (site === '전체' || l.site === site))
+    .slice().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40), [data, site])
   const compare = shown.filter((i) => i.monthly > 0).slice(0, 10)
   const noBuy = scope.filter((i) => !i.lastBuy).length
 
-  const daysText = (i) => (i.status === 'out' ? '지금 없음' : i.days == null ? '—' : `약 ${Math.max(1, Math.round(i.days))}일 (${mmdd(i.empty)})`)
+  const daysText = (i) => (i.status === 'out' ? '지금 없음' : i.days == null ? (i.status === 'low' ? '최소 수량 이하' : '—') : `약 ${Math.max(1, Math.round(i.days))}일 (${mmdd(i.empty)})`)
 
   const exportExcel = () => {
     const rows = [
@@ -184,7 +190,7 @@ export default function Inventory() {
   }
 
   if (error) return <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-400">{error}</div>
-  if (!data) return <LoadingBar tone="dark" className="!py-20" />
+  if (!data) return <div className="py-20 text-center text-sm text-page-sub">불러오는 중…</div>
 
   return (
     <div id="print-stock-status">
@@ -212,6 +218,9 @@ export default function Inventory() {
           <input type="number" min="0" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} placeholder="수량" className="focus-ring rounded-lg border border-base-700 bg-base-900 px-3 py-2 text-sm placeholder:text-base-500" />
           <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="단위(개/box)" className="focus-ring rounded-lg border border-base-700 bg-base-900 px-3 py-2 text-sm placeholder:text-base-500" />
           <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="메모 (예: 창고 A)" className="focus-ring col-span-2 rounded-lg border border-base-700 bg-base-900 px-3 py-2 text-sm placeholder:text-base-500 sm:col-span-4" />
+          <input type="number" min="0" value={form.minQty} onChange={(e) => setForm({ ...form, minQty: e.target.value })} placeholder="최소 수량 (이하면 자동 요청)" className="focus-ring col-span-2 rounded-lg border border-base-700 bg-base-900 px-3 py-2 text-sm placeholder:text-base-500 sm:col-span-3" />
+          <input type="number" min="0" value={form.reorderQty} onChange={(e) => setForm({ ...form, reorderQty: e.target.value })} placeholder="부족 시 요청 수량 (예: 10)" className="focus-ring col-span-2 rounded-lg border border-base-700 bg-base-900 px-3 py-2 text-sm placeholder:text-base-500 sm:col-span-3" />
+          <div className="col-span-2 sm:col-span-6 text-xs text-base-500">최소 수량을 적어 두면, 앱에서 출고해서 그 수량 이하가 될 때 관리자에게 용품 요청이 자동으로 올라와요(이미 처리 안 된 요청이 있으면 또 만들지 않아요). 비워 두면 자동 요청을 쓰지 않아요.</div>
           <div className="col-span-2 flex gap-2">
             <button type="button" onClick={() => setForm(null)} className="focus-ring flex-1 rounded-lg border border-base-700 px-3 py-2 text-sm text-base-400 hover:bg-base-900">취소</button>
             <button type="submit" disabled={saving} className="focus-ring flex-1 rounded-lg bg-mist-500 px-3 py-2 text-sm font-medium text-white hover:bg-mist-400 disabled:opacity-50">{saving ? '저장 중…' : '저장'}</button>
@@ -246,7 +255,7 @@ export default function Inventory() {
 
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="관리 품목" value={`${scope.length}개`} sub={site === '전체' ? `${sites.length - 1}개 현장` : site} />
-            <Kpi label="발주 필요" value={`${cnt('out') + cnt('order')}개`} sub="품절 또는 14일 안에 소진 예상" tone={cnt('out') + cnt('order') ? 'text-red-600' : undefined} />
+            <Kpi label="발주 필요" value={`${cnt('out') + cnt('low') + cnt('order')}개`} sub="품절·최소수량 이하·14일 안에 소진 예상" tone={cnt('out') + cnt('low') + cnt('order') ? 'text-red-600' : undefined} />
             <Kpi label="주의" value={`${cnt('soon')}개`} sub="15~30일 안에 소진 예상" tone={cnt('soon') ? 'text-amber-600' : undefined} />
             <Kpi label="예상 발주 금액" value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `30일치 기준 · 단가 없는 ${needNoPrice}개 제외` : '30일치 기준 권장 수량 × 최근 단가'} />
           </div>
@@ -282,6 +291,34 @@ export default function Inventory() {
             </Card>
           )}
 
+          <Card title="최근 재고 변동 기록" right={<span className="text-xs text-base-500">누가·언제·몇 개 (앱 스캔·수정 포함)</span>}>
+            {recentLog.length === 0 ? (
+              <p className="py-4 text-center text-sm text-base-500">아직 기록이 없어요.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-sm">
+                  <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
+                    <th className="py-2 pr-3 font-medium">일시</th><th className="py-2 pr-3 font-medium">현장</th><th className="py-2 pr-3 font-medium">품목</th>
+                    <th className="py-2 pr-3 font-medium">구분</th><th className="py-2 pr-3 text-right font-medium">변동</th><th className="py-2 pr-3 text-right font-medium">전 → 후</th><th className="py-2 font-medium">담당자</th>
+                  </tr></thead>
+                  <tbody>
+                    {recentLog.map((l) => (
+                      <tr key={l.id} className={`border-b border-base-800/60 last:border-0 ${l.undone ? 'opacity-50' : ''}`}>
+                        <td className="whitespace-nowrap py-2 pr-3 text-base-400">{kst(l.at)}</td>
+                        <td className="py-2 pr-3 text-base-400">{l.site}</td>
+                        <td className="py-2 pr-3 text-base-100">{l.name}{l.undone && <span className="ml-1 text-xs text-base-500">(취소됨)</span>}</td>
+                        <td className="whitespace-nowrap py-2 pr-3 text-base-300">{KIND[l.kind] || '변동'}{l.source === 'scan' || l.source === 'scan-manual' ? <span className="ml-1 rounded bg-base-900 px-1.5 py-0.5 text-[10px] text-base-400">스캔</span> : null}</td>
+                        <td className={`py-2 pr-3 text-right font-semibold ${l.delta > 0 ? 'text-blue-600' : l.delta < 0 ? 'text-red-600' : 'text-base-300'}`}>{l.delta == null ? '—' : l.delta > 0 ? `+${fmt(l.delta)}` : fmt(l.delta)}</td>
+                        <td className="whitespace-nowrap py-2 pr-3 text-right text-base-300">{l.before == null ? '—' : `${fmt(l.before)} → `}{fmt(l.qty)}</td>
+                        <td className="py-2 text-base-300">{l.who || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
           <Card title={`전체 재고 (${shown.length}개)`}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-sm">
@@ -294,8 +331,8 @@ export default function Inventory() {
                   {shown.map((i) => (
                     <tr key={i.id} className="border-b border-base-800/60 last:border-0">
                       <td className="py-2.5 pr-3 text-base-400">{i.site}</td>
-                      <td className="py-2.5 pr-3 text-base-100">{i.name}{i.note && <span className="ml-1.5 text-xs text-base-500">{i.note}</span>}</td>
-                      <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}</td>
+                      <td className="py-2.5 pr-3 text-base-100">{i.name}{i.note && <span className="ml-1.5 text-xs text-base-500">{i.note}</span>}{i.barcodes && i.barcodes.length > 0 && <span className="ml-1.5 rounded bg-base-900 px-1.5 py-0.5 text-[10px] text-base-400">바코드 {i.barcodes.length}</span>}</td>
+                      <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}{i.minQty != null && <div className="text-[11px] font-normal text-base-500">최소 {fmt(i.minQty)}{i.reorderQty ? ` · 요청 ${fmt(i.reorderQty)}` : ''}</div>}</td>
                       <td className="py-2.5 pr-3 text-right text-base-300">{i.used ? `${fmt(i.used)}${i.unit}` : '—'}</td>
                       <td className="py-2.5 pr-3 text-right text-base-300">{i.added ? `${fmt(i.added)}${i.unit}` : '—'}</td>
                       <td className="py-2.5 pr-3 text-base-300">{daysText(i)}</td>
