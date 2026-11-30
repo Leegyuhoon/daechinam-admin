@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, RefreshCw, FileSpreadsheet, TrendingUp, TrendingDown, Minus, Search } from 'lucide-react'
 import { api } from '../lib/api'
-import LoadingBar from './LoadingBar'
 import { downloadXlsx } from '../lib/xlsx'
 import PrintButton from './PrintButton'
 
@@ -207,9 +206,7 @@ export default function SupplyStats({ embedded = false }) {
   const today = kstToday()
 
   const load = () => { setError(''); api.getSupplyStats().then((d) => { setInvData({ inventory: d.inventory || [], invLog: d.invLog || [] }); setAll(d.rows || []) }).catch((e) => setError(e.message)) }
-  useEffect(() => {
-    load()
-  }, [])
+  useEffect(load, [])
 
   const base = useMemo(() => (all || []).filter((r) => (withDeclined || r.status !== 'declined') && (!q.trim() || norm(r.item).includes(norm(q)) || norm(r.vendor).includes(norm(q)))), [all, withDeclined, q])
   const sites = useMemo(() => ['전체', ...[...group(base, (r) => r.site).values()].sort((a, b) => b.amount - a.amount || b.count - a.count).map((g) => g.label)], [base])
@@ -250,7 +247,7 @@ export default function SupplyStats({ embedded = false }) {
       let v = 0, p = 0
       for (let i = 1; i < log.length; i++) {
         const drop = log[i - 1].qty - log[i].qty
-        if (drop <= 0) continue
+        if (drop <= 0 || log[i].undone) continue // 스캔 후 '되돌리기'로 취소된 출고는 사용량에서 제외
         const d = day(log[i].at)
         if (d >= per.from && d <= per.to) v += drop
         else if (d >= per.pf && d <= per.pt) p += drop
@@ -311,7 +308,7 @@ export default function SupplyStats({ embedded = false }) {
       </div>
 
       {error && <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-400">{error}</div>}
-      {!all && !error && <LoadingBar tone="dark" className="!py-20" />}
+      {!all && !error && <div className="py-20 text-center text-sm text-page-sub">불러오는 중…</div>}
 
       {all && (
         <>
