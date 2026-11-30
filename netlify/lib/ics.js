@@ -56,14 +56,24 @@ export function calendarText(events, { name, feed = false } = {}) {
 
 // 정기 현장 일정(점검·서비스) → 일정 정보
 export function visitEvent(v, s) {
-  const what = v.type === 'service' ? `[서비스] ${s.name} ${v.serviceName || ''}`.trim() : `[점검] ${s.name}`
+  const what =
+    v.type === 'service'
+      ? `[서비스] ${s.name} ${v.serviceName || ''}`.trim()
+      : v.type === 'meeting'
+        ? `[미팅${v.time ? ` ${v.time}` : ''}] ${s.name}${v.topic ? ` · ${v.topic}` : ''}`
+        : `[점검] ${s.name}`
   const desc = [
-    v.type === 'service' ? `서비스: ${v.serviceName || ''}` : '정기 점검 방문',
+    v.type === 'service' ? `서비스: ${v.serviceName || ''}` : v.type === 'meeting' ? `미팅${v.topic ? `: ${v.topic}` : ''}${v.attendees ? `\n참석: ${v.attendees}` : ''}` : '정기 점검 방문',
     v.status === 'done' ? '상태: 완료' : '상태: 예정',
     s.workHours ? `근무 시간: ${s.workHours}` : '',
     s.teamLeaderName ? `현장 팀장: ${s.teamLeaderName}${s.teamLeaderPhone ? ` ${s.teamLeaderPhone}` : ''}` : '',
     s.contactName ? `업체 담당: ${s.contactName}${s.contactPhone ? ` ${s.contactPhone}` : ''}` : '',
-    v.memo ? `메모·점검 결과: ${v.memo}` : '',
+    v.good ? `양호한 점: ${v.good}` : '',
+    v.lacking ? `부족한 점: ${v.lacking}` : '',
+    v.improve ? `개선할 점·조치: ${v.improve}` : '',
+    v.discussion ? `협의 내용: ${v.discussion}` : '',
+    v.followUp ? `후속 조치: ${v.followUp}` : '',
+    v.memo ? `메모: ${v.memo}` : '',
     '(대치남 통합 관리 사이트에서 자동 등록 — 수정은 사이트에서)'
   ]
     .filter(Boolean)

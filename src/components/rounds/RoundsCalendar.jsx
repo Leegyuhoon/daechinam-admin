@@ -30,14 +30,36 @@ function VisitChip({ visit, siteName, onClick }) {
       className={`focus-ring flex w-full items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-left text-[12px] ${t.cls} ${
         canceled ? 'line-through opacity-40' : ''
       }`}
-      title={`${siteName} · ${visit.type === 'service' ? visit.serviceName : '점검'}`}
+      title={`${siteName} · ${visit.type === 'service' ? visit.serviceName : visit.type === 'meeting' ? `미팅${visit.time ? ` ${visit.time}` : ''}${visit.topic ? ` · ${visit.topic}` : ''}` : '점검'}`}
     >
       {done && <Check size={11} className="shrink-0" />}
       <span className="truncate">
         {siteName}
         {visit.type === 'service' && <span className="opacity-70"> · {visit.serviceName}</span>}
+        {visit.type === 'meeting' && <span className="opacity-70"> · 미팅{visit.time ? ` ${visit.time}` : ''}</span>}
       </span>
     </button>
+  )
+}
+
+// 점검 결과·협의 내용 입력 칸 (한 줄에 한 항목)
+const RESULT_TONE = { good: '#2F7D4F', lack: '#C17D0E', improve: '#2F6FB3', neutral: '#7A8790' }
+function ResultBox({ tone, label, value, onChange, placeholder }) {
+  return (
+    <label className="block">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-base-300">
+        <span className="inline-block h-2 w-2 rounded-full" style={{ background: RESULT_TONE[tone] }} />
+        {label}
+      </span>
+      <textarea
+        rows={2}
+        className={`${inputCls} mt-1`}
+        style={{ borderLeft: `3px solid ${RESULT_TONE[tone]}` }}
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+    </label>
   )
 }
 
@@ -94,6 +116,7 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
             <select className={inputCls} value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}>
               <option value="inspection">점검 방문</option>
               <option value="service">서비스 실행</option>
+              <option value="meeting">미팅</option>
             </select>
           </Label>
         </div>
@@ -109,15 +132,50 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
             </select>
           </Label>
         )}
-        <Label text={v.type === 'inspection' ? '점검 결과 (점검 완료 시 월간 보고서에 그대로 들어가요)' : '메모'}>
-          <textarea
-            rows={3}
-            className={inputCls}
-            value={v.memo || ''}
-            onChange={(e) => setV({ ...v, memo: e.target.value })}
-            placeholder={v.type === 'inspection' ? '예: 화장실·탕비실 상태 양호. 3층 복도 모서리 먼지 → 근무자에게 전달 완료.' : '예: 작업 시간, 준비물'}
-          />
-        </Label>
+        {v.type === 'meeting' && (
+          <div className="grid grid-cols-[110px_1fr] gap-3">
+            <Label text="시간 (선택)">
+              <input type="time" className={inputCls} value={v.time || ''} onChange={(e) => setV({ ...v, time: e.target.value })} />
+            </Label>
+            <Label text="미팅 주제">
+              <input className={inputCls} value={v.topic || ''} onChange={(e) => setV({ ...v, topic: e.target.value })} placeholder="예: 연말 대청소 일정 협의, 계약 갱신" />
+            </Label>
+          </div>
+        )}
+
+        {v.type === 'inspection' && (
+          <div className="space-y-2.5 rounded-lg border border-base-800 p-3">
+            <p className="text-xs font-medium text-base-300">
+              점검 결과 <span className="font-normal text-base-500">— 점검 완료로 저장하면 월간 보고서 "본사 점검 결과"에 칸별로 들어가요. 한 줄에 하나씩 적어 주세요.</span>
+            </p>
+            <ResultBox tone="good" label="양호한 점" value={v.good} onChange={(t) => setV({ ...v, good: t })} placeholder={'예: 화장실·탕비실 청결 상태 양호\n분리수거 정리 잘 되어 있음'} />
+            <ResultBox tone="lack" label="부족한 점" value={v.lacking} onChange={(t) => setV({ ...v, lacking: t })} placeholder={'예: 3층 복도 모서리 먼지\n회의실 유리 손자국'} />
+            <ResultBox tone="improve" label="개선할 점 · 조치" value={v.improve} onChange={(t) => setV({ ...v, improve: t })} placeholder={'예: 근무자에게 복도 모서리 청소 전달 완료\n유리 세정 주 1회 → 주 2회로 조정'} />
+            <Label text="기타 메모 (선택)">
+              <textarea rows={2} className={inputCls} value={v.memo || ''} onChange={(e) => setV({ ...v, memo: e.target.value })} placeholder="보고서 특이사항에 한 줄로 들어가요" />
+            </Label>
+          </div>
+        )}
+
+        {v.type === 'meeting' && (
+          <div className="space-y-2.5 rounded-lg border border-base-800 p-3">
+            <Label text="참석자">
+              <input className={inputCls} value={v.attendees || ''} onChange={(e) => setV({ ...v, attendees: e.target.value })} placeholder="예: 업체 김OO 과장, 본사 이OO" />
+            </Label>
+            <ResultBox tone="neutral" label="협의 내용" value={v.discussion} onChange={(t) => setV({ ...v, discussion: t })} placeholder={'예: 12월 셋째 주 대청소 진행 합의\n주말 출입 절차 안내 받음'} />
+            <ResultBox tone="improve" label="후속 조치" value={v.followUp} onChange={(t) => setV({ ...v, followUp: t })} placeholder={'예: 12/10까지 견적서 전달\n작업 인원 6명 배정'} />
+            <label className="flex items-center gap-2 text-xs text-base-400">
+              <input type="checkbox" checked={v.showInReport !== false} onChange={(e) => setV({ ...v, showInReport: e.target.checked })} />
+              완료하면 월간 보고서에 포함 (내부 미팅이면 끄세요)
+            </label>
+          </div>
+        )}
+
+        {v.type === 'service' && (
+          <Label text="메모">
+            <textarea rows={3} className={inputCls} value={v.memo || ''} onChange={(e) => setV({ ...v, memo: e.target.value })} placeholder="예: 작업 시간, 준비물" />
+          </Label>
+        )}
         {!isNew && (
           <div className="flex gap-1 rounded-lg bg-base-900 p-1">
             {Object.entries(STATUS_LABEL).map(([key, label]) => (
@@ -373,7 +431,7 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
                             <span
                               key={v.id}
                               className={`h-1.5 w-1.5 rounded-full ${
-                                isSel ? 'bg-base-950' : v.status === 'done' ? 'bg-base-500' : v.type === 'service' ? 'bg-violet-500' : 'bg-teal-500'
+                                isSel ? 'bg-base-950' : v.status === 'done' ? 'bg-base-500' : v.type === 'service' ? 'bg-violet-500' : v.type === 'meeting' ? 'bg-sky-500' : 'bg-teal-500'
                               }`}
                             />
                           ))}

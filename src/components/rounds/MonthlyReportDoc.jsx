@@ -1,4 +1,4 @@
-import { ISSUE_STATUS, SCORE_LABEL, stars, VAT_MODES, won, chargeTotals } from '../../lib/rounds'
+import { ISSUE_STATUS, SCORE_LABEL, stars, VAT_MODES, won, chargeTotals, textLines, hasInspectionDetail, visitTitle } from '../../lib/rounds'
 
 // 월간 정기청소 보고서 — 회사 양식의 순서(요청사항 → 작업현황 → 제안사항 → 별첨)를 따르되 디자인은 새로
 // 흰 종이 기준으로 고정 (화면 테마와 무관, PDF·인쇄 그대로). 휴대폰 화면 조정은 index.css의 .mr-* 참고
@@ -68,6 +68,29 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
   const [y, m] = month.split('-')
   const { inspections, tickets, executions, nextVisits } = data
   const issues = data.issues || []
+  const meetings = data.meetings || []
+  // 칸별로 적은 점검 결과 · 미팅 기록 → "본사 점검 · 미팅 결과" 카드
+  const resultCards = [
+    ...inspections.filter(hasInspectionDetail).map((v) => ({
+      d: v.date,
+      kind: '점검',
+      cols: [
+        ['양호한 점', textLines(v.good), '#2F7D4F'],
+        ['부족한 점', textLines(v.lacking), '#A26408'],
+        ['개선할 점 · 조치', textLines(v.improve), '#2F6FB3']
+      ]
+    })),
+    ...meetings.map((v) => ({
+      d: v.date,
+      kind: '미팅',
+      head: [v.topic, v.attendees ? `참석: ${v.attendees}` : ''].filter(Boolean).join(' · '),
+      cols: [
+        ['협의 내용', textLines(v.discussion), '#20262D'],
+        ['후속 조치', textLines(v.followUp), '#2F6FB3']
+      ]
+    }))
+  ].sort((a, b) => a.d.localeCompare(b.d))
+  const countOf = (v) => [textLines(v.good).length && `양호 ${textLines(v.good).length}`, textLines(v.lacking).length && `보완 ${textLines(v.lacking).length}`, textLines(v.improve).length && `조치 ${textLines(v.improve).length}`].filter(Boolean).join(' · ')
 
   const workLines = report.workContent?.trim()
     ? report.workContent.split('\n').map((l) => l.replace(/^\s*[-·]\s*/, '')).filter(Boolean)
@@ -75,7 +98,16 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
 
   // 특이사항 타임라인 — 점검 · 현장 이슈 · 추가 작업 + 직접 적은 메모
   const timeline = [
-    ...inspections.map((v) => ({ d: v.date, tag: '점검', text: v.memo ? v.memo.replace(/\n+/g, ' ') : '본사 정기 점검 — 이상 없음' })),
+    ...inspections.map((v) => ({
+      d: v.date,
+      tag: '점검',
+      text: hasInspectionDetail(v)
+        ? `본사 정기 점검 (${countOf(v)}) · 아래 점검 결과 참고${v.memo ? ` — ${v.memo.replace(/\n+/g, ' ')}` : ''}`
+        : v.memo
+          ? v.memo.replace(/\n+/g, ' ')
+          : '본사 정기 점검 — 이상 없음'
+    })),
+    ...meetings.map((v) => ({ d: v.date, tag: '미팅', text: `${v.topic || '업체 미팅'}${textLines(v.discussion).length ? ' · 아래 협의 내용 참고' : ''}` })),
     ...issues.flatMap((x) =>
       (x.items || []).map((it) => ({
         d: x.date,
@@ -224,6 +256,39 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
             <p style={{ margin: '0 0 12px', color: C.sub }}>계약 범위에 따른 정기 청소</p>
           )}
 
+          {resultCards.length > 0 && (
+            <>
+              <SubTitle>본사 점검 · 미팅 결과</SubTitle>
+              <div style={{ marginBottom: 12 }}>
+                {resultCards.map((c, i) => (
+                  <div key={i} style={{ border: `1px solid ${C.line}`, borderRadius: 10, padding: '8px 12px', marginBottom: 6, breakInside: 'avoid' }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
+                      <b style={{ fontSize: 11.5, color: C.navy }}>{md(c.d)}</b>
+                      <span style={{ padding: '0 6px', borderRadius: 4, fontSize: 10.5, fontWeight: 600, background: c.kind === '미팅' ? '#E8F1FA' : C.tint, color: c.kind === '미팅' ? '#2F6FB3' : C.sub }}>{c.kind}</span>
+                      {c.head && <span style={{ fontSize: 11.5, color: C.sub }}>{c.head}</span>}
+                    </div>
+                    <div className="mr-cols" style={{ display: 'grid', gridTemplateColumns: `repeat(${c.cols.length}, 1fr)`, columnGap: 14 }}>
+                      {c.cols.map(([label, items, color]) => (
+                        <div key={label}>
+                          <p style={{ margin: '0 0 2px', fontSize: 10.5, fontWeight: 700, color }}>{label}</p>
+                          {items.length ? (
+                            items.map((t, k) => (
+                              <p key={k} style={{ margin: 0, fontSize: 11.5, lineHeight: 1.55, paddingLeft: 9, textIndent: -9 }}>
+                                · {t}
+                              </p>
+                            ))
+                          ) : (
+                            <p style={{ margin: 0, fontSize: 11.5, color: C.mute }}>—</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
           <SubTitle>특이사항</SubTitle>
           {timeline.length || notes.length ? (
             <div style={{ marginBottom: 10 }}>
@@ -237,8 +302,8 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
                       borderRadius: 4,
                       fontSize: 10.5,
                       fontWeight: 600,
-                      background: t.tag === '이슈' ? C.goldSoft : C.tint,
-                      color: t.tag === '이슈' ? C.gold : C.sub
+                      background: t.tag === '이슈' ? C.goldSoft : t.tag === '미팅' ? '#E8F1FA' : C.tint,
+                      color: t.tag === '이슈' ? C.gold : t.tag === '미팅' ? '#2F6FB3' : C.sub
                     }}
                   >
                     {t.tag}
@@ -325,7 +390,7 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {nextVisits.map((v) => (
                 <span key={v.id} style={{ border: `1px solid ${C.line}`, borderRadius: 999, padding: '2px 10px', fontSize: 11.5 }}>
-                  <b style={{ color: C.navy }}>{md(v.date)}</b> {v.type === 'service' ? v.serviceName : '본사 정기 점검'}
+                  <b style={{ color: C.navy }}>{md(v.date)}</b> {visitTitle(v)}
                 </span>
               ))}
             </div>

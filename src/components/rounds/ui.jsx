@@ -46,7 +46,8 @@ export function Card({ children, className = '' }) {
 
 export const TYPE_STYLE = {
   inspection: { label: '점검', cls: 'bg-teal-400/10 text-teal-500 border-teal-400/30' },
-  service: { label: '서비스', cls: 'bg-violet-400/10 text-violet-500 border-violet-400/30' }
+  service: { label: '서비스', cls: 'bg-violet-400/10 text-violet-500 border-violet-400/30' },
+  meeting: { label: '미팅', cls: 'bg-sky-400/10 text-sky-500 border-sky-400/30' }
 }
 
 export const STATUS_LABEL = { planned: '예정', done: '완료', canceled: '취소' }

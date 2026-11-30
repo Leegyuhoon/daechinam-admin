@@ -186,6 +186,10 @@ export function collectMonth({ siteId, month, visits, tickets, executions, issue
     inspections: visits
       .filter((v) => mine(v) && v.type === 'inspection' && v.status === 'done' && v.date?.startsWith(month))
       .sort((a, b) => a.date.localeCompare(b.date)),
+    // 완료한 미팅 중 "보고서에 포함"한 것
+    meetings: visits
+      .filter((v) => mine(v) && v.type === 'meeting' && v.status === 'done' && v.showInReport !== false && v.date?.startsWith(month))
+      .sort((a, b) => a.date.localeCompare(b.date)),
     // 이번 달에 접수된 문의 + 지난달 이전에 접수됐지만 이번 달에 답변하거나 완료한 문의
     tickets: tickets
       .filter((t) => {
@@ -203,10 +207,24 @@ export function collectMonth({ siteId, month, visits, tickets, executions, issue
       .filter((x) => mine(x) && x.showInReport !== false && x.date?.startsWith(month))
       .sort((a, b) => a.date.localeCompare(b.date)),
     nextVisits: visits
-      .filter((v) => mine(v) && v.status !== 'canceled' && v.date?.startsWith(next))
+      .filter((v) => mine(v) && v.status !== 'canceled' && !(v.type === 'meeting' && v.showInReport === false) && v.date?.startsWith(next))
       .sort((a, b) => a.date.localeCompare(b.date))
   }
 }
+
+// ── 일정 구분 · 점검 결과 ─────────────────────
+export const VISIT_TYPES = { inspection: '점검 방문', service: '서비스 실행', meeting: '미팅' }
+// 일정 한 줄 이름 (달력·보고서·캘린더 연동 공통)
+export const visitTitle = (v) =>
+  v.type === 'service' ? v.serviceName || '서비스' : v.type === 'meeting' ? `미팅${v.time ? ` ${v.time}` : ''}${v.topic ? ` · ${v.topic}` : ''}` : '본사 정기 점검'
+// 여러 줄 글 → 항목 목록
+export const textLines = (t) =>
+  String(t || '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*[-·•]\s*/, '').trim())
+    .filter(Boolean)
+// 점검 결과가 칸별로 적혀 있는지
+export const hasInspectionDetail = (v) => !!(textLines(v.good).length || textLines(v.lacking).length || textLines(v.improve).length)
 
 // ── 청소 범위 (구역 · 항목 · 주기) ─────────────────────
 

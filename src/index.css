@@ -227,5 +227,6 @@ body {
   .mr-doc .mr-req > div:first-child { border-right: none !important; border-bottom: 1px dashed #e3e6e9; }
   .mr-doc .mr-work { grid-template-columns: 1fr !important; }
   .mr-doc .mr-two { grid-template-columns: 1fr !important; }
+  .mr-doc .mr-cols { grid-template-columns: 1fr !important; row-gap: 6px; }
   .mr-doc .mr-photos > figure > div { height: 180px !important; }
 }

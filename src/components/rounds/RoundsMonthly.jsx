@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Printer, Check, BellRing, Copy, Sparkles, Eye, EyeOff, TriangleAlert, CalendarRange } from 'lucide-react'
-import { thisMonth, shiftMonth, collectMonth, SCORE_LABEL, stars, portalLink, reportLink, fmtDateTime, VAT_MODES, won, chargeTotals } from '../../lib/rounds'
+import { thisMonth, shiftMonth, collectMonth, SCORE_LABEL, stars, portalLink, reportLink, fmtDateTime, VAT_MODES, won, chargeTotals, textLines } from '../../lib/rounds'
 import { Modal, Card, Label, inputCls, btnPrimary, btnGhost } from './ui'
 import MonthlyReportDoc, { scopeToWorkLines } from './MonthlyReportDoc'
 import PrintButton, { printElement } from '../PrintButton'
@@ -17,6 +17,16 @@ function draftSummary(siteName, month, d) {
   if (issueItems.length) parts.push(`현장 이슈 ${issueItems.length}건에 대해 즉시 대응하였으며`)
   if (d.executions.length) parts.push(`${d.executions.map((e) => e.serviceName.replace(/^\[[^\]]*\]\s*/, '')).join(', ')} 작업을 추가로 진행하였음.`)
   let text = parts.join(' ')
+  // 본사 점검 결과(양호·부족·개선)와 미팅 내용 요약
+  const lack = d.inspections.flatMap((v) => textLines(v.lacking))
+  const imp = d.inspections.flatMap((v) => textLines(v.improve))
+  const good = d.inspections.flatMap((v) => textLines(v.good))
+  if (good.length || lack.length) {
+    const g = good.length ? `${good.slice(0, 2).join(', ')} 등 전반적으로 양호하며` : '전반적으로 양호하며'
+    text += `\n본사 점검 결과 ${g}${lack.length ? `, ${lack.slice(0, 2).join(', ')} 부분은 ${imp.length ? `${imp.slice(0, 2).join(', ')} 조치함` : '보완 예정임'}.` : ' 특이사항 없음.'}`
+  }
+  const meets = d.meetings || []
+  if (meets.length) text += `\n${meets.map((m) => m.topic || '업체 미팅').join(', ')} 관련 미팅을 진행하였으며, 협의 내용에 따라 후속 조치를 진행할 예정임.`
   if (!/음\.$/.test(text)) text += ' 관리자 및 작업자의 요청사항을 빠른 시일 내에 해결할 수 있도록 함.'
   else text += '\n앞으로도 관리자 및 작업자의 요청사항을 빠른 시일 내에 해결할 수 있도록 함.'
   return text
@@ -180,7 +190,7 @@ function ReportEditor({ site, month, initial, data, ops, onClose, onGoCalendar, 
         <div>
           <p className="mb-1 text-xs text-base-400">2. 특이사항</p>
           <p className="mb-1.5 rounded-lg bg-base-900 px-2.5 py-1.5 text-[12px] text-base-400">
-            자동으로 들어가요: 본사 점검 {data.inspections.length}회 · 현장 이슈 {data.issues.reduce((n, x) => n + (x.items || []).length, 0)}건 · 추가 작업 {data.executions.length}건
+            자동으로 들어가요: 본사 점검 {data.inspections.length}회 · 미팅 {(data.meetings || []).length}회 · 현장 이슈 {data.issues.reduce((n, x) => n + (x.items || []).length, 0)}건 · 추가 작업 {data.executions.length}건
           </p>
           <textarea
             rows={2}
@@ -377,7 +387,7 @@ export default function RoundsMonthly({ data, ops, onGoCalendar }) {
           </div>
         </div>
         <p className="mt-3 text-[12px] text-base-500">
-          점검 기록(월간 일정의 점검 메모), 문의·요청 처리 내역, 현장 이슈(팀장 보고), 전후 보고서, 다음 달 일정이 자동으로 들어가요. 종합 평가와 총평만 적고 공개하면 업체 전용 페이지에서 바로 볼 수 있어요.
+          점검 결과(양호·부족·개선)와 미팅 기록, 문의·요청 처리 내역, 현장 이슈(팀장 보고), 전후 보고서, 다음 달 일정이 자동으로 들어가요. 종합 평가와 총평만 적고 공개하면 업체 전용 페이지에서 바로 볼 수 있어요.
           매월 초에는 지난달이 먼저 보여요.
         </p>
       </Card>

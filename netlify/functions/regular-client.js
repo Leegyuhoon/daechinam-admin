@@ -114,8 +114,20 @@ export default async (req) => {
           }))
           .sort((a, b) => b.month.localeCompare(a.month)),
         visits: visits
-          .filter((v) => mine(v) && v.status !== 'canceled')
-          .map((v) => ({ id: v.id, date: v.date, type: v.type, status: v.status, serviceName: v.serviceName || '', memo: v.memo || '' })),
+          // 내부용 미팅("보고서에 포함" 끈 것)은 업체에 보내지 않음
+          .filter((v) => mine(v) && v.status !== 'canceled' && !(v.type === 'meeting' && v.showInReport === false))
+          .map((v) => ({
+            id: v.id,
+            date: v.date,
+            type: v.type,
+            status: v.status,
+            serviceName: v.serviceName || '',
+            memo: v.memo || '',
+            good: v.good || '',
+            lacking: v.lacking || '',
+            improve: v.improve || '',
+            ...(v.type === 'meeting' ? { time: v.time || '', topic: v.topic || '', attendees: v.attendees || '', discussion: v.discussion || '', followUp: v.followUp || '', showInReport: true } : {})
+          })),
         // 현장 이슈 — "월간 보고서에 포함"한 것만, 팀장 이름·연락처 같은 내부 정보는 빼고
         issues: issues
           .filter((x) => mine(x) && x.showInReport !== false)
