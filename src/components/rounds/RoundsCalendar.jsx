@@ -34,11 +34,9 @@ function VisitChip({ visit, siteName, onClick }) {
       title={`${siteName} · ${visit.type === 'service' ? visit.serviceName : visit.type === 'meeting' ? `미팅${visit.time ? ` ${visit.time}` : ''}${visit.topic ? ` · ${visit.topic}` : ''}` : '점검'}`}
     >
       {done && <Check size={11} className="shrink-0" />}
-      <span className="truncate">
-        {siteName}
-        {visit.type === 'service' && <span className="opacity-70"> · {visit.serviceName}</span>}
-        {visit.type === 'meeting' && <span className="opacity-70"> · 미팅{visit.time ? ` ${visit.time}` : ''}</span>}
-      </span>
+      {/* 달력에는 현장명 + 구분만 — 자세한 내용(서비스명·미팅 주제 등)은 눌러서 확인. 칸이 좁으면 현장명이 먼저 줄어듦 */}
+      <span className="min-w-0 truncate">{siteName}</span>
+      <span className="shrink-0 opacity-70">· {visit.type === 'service' ? '서비스' : visit.type === 'meeting' ? '미팅' : '점검'}</span>
     </button>
   )
 }
