@@ -15,7 +15,8 @@ import {
   nextInspectionDue,
   needsInspectionIn,
   servicesDueIn,
-  cycleLabel
+  cycleLabel,
+  textLines
 } from '../../lib/rounds'
 import { printElement } from '../PrintButton'
 import { Modal, Label, Card, inputCls, btnPrimary, btnGhost, btnDanger, TYPE_STYLE, STATUS_LABEL } from './ui'
@@ -310,7 +311,8 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
       insp,
       due,
       services: servicesDueIn(s, month),
-      serviceVisits: mine.filter((v) => v.type === 'service')
+      serviceVisits: mine.filter((v) => v.type === 'service'),
+      meetingVisits: mine.filter((v) => v.type === 'meeting')
     }
   })
   const targetCount = siteRows.filter((r) => r.due || r.insp).length
@@ -545,7 +547,7 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
           <p className="mb-3 text-sm font-semibold">현장별 이번 달 현황</p>
           {/* 휴대폰: 현장별 한 줄 요약 */}
           <div className="divide-y divide-base-800 md:hidden print:hidden">
-            {siteRows.map(({ site, last, insp, due, services, serviceVisits }) => (
+            {siteRows.map(({ site, last, insp, due, services, serviceVisits, meetingVisits }) => (
               <div key={site.id} className="py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-medium text-base-200">{site.name}</p>
@@ -561,7 +563,9 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
                 </div>
                 <p className="mt-0.5 truncate text-xs text-base-500">
                   {cycleLabel(site.inspectCycleMonths)} · 마지막 {last ? fmtDate(last) : '기록 없음'}
+                  {insp && textLines(insp.lacking).length > 0 ? ` · 보완 ${textLines(insp.lacking).length}` : ''}
                   {serviceVisits.map((v) => ` · ${v.status === 'done' ? '✓' : ''}${v.serviceName} ${fmtDate(v.date)}`).join('')}
+                  {meetingVisits.map((v) => ` · ${v.status === 'done' ? '✓' : ''}미팅 ${fmtDate(v.date)}`).join('')}
                   {services
                     .filter((s) => !serviceVisits.some((v) => v.serviceId === s.id))
                     .map((s) => ` · ${s.name} 미배치`)
@@ -571,18 +575,19 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
             ))}
           </div>
           <div className="hidden overflow-x-auto md:block print:block">
-            <table className="w-full min-w-[620px] text-xs">
+            <table className="w-full min-w-[720px] text-xs">
               <thead>
                 <tr className="border-b border-base-800 text-left text-base-500">
                   <th className="py-2 pr-2 font-normal">현장</th>
                   <th className="py-2 pr-2 font-normal">점검 주기</th>
                   <th className="py-2 pr-2 font-normal">마지막 점검</th>
                   <th className="py-2 pr-2 font-normal">이번 달 점검</th>
-                  <th className="py-2 font-normal">이번 달 서비스</th>
+                  <th className="py-2 pr-2 font-normal">이번 달 서비스</th>
+                  <th className="py-2 font-normal">이번 달 미팅</th>
                 </tr>
               </thead>
               <tbody>
-                {siteRows.map(({ site, last, next, insp, due, services, serviceVisits }) => (
+                {siteRows.map(({ site, last, next, insp, due, services, serviceVisits, meetingVisits }) => (
                   <tr key={site.id} className="border-b border-base-800/60 last:border-0">
                     <td className="py-2 pr-2 font-medium text-base-200">{site.name}</td>
                     <td className="py-2 pr-2 text-base-400">{cycleLabel(site.inspectCycleMonths)}</td>
@@ -594,6 +599,7 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
                       {insp ? (
                         <button onClick={() => setModal(insp)} className={insp.status === 'done' ? 'text-mist-500' : 'text-teal-500'}>
                           {insp.status === 'done' ? '✓ 완료' : '예정'} {fmtDate(insp.date)}
+                          {textLines(insp.lacking).length > 0 && <span className="ml-1 rounded bg-amber-500/15 px-1 text-[11px] text-amber-500">보완 {textLines(insp.lacking).length}</span>}
                         </button>
                       ) : due ? (
                         <span className="font-medium text-amber-500">미배치</span>
@@ -601,7 +607,7 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
                         <span className="text-base-600">대상 아님</span>
                       )}
                     </td>
-                    <td className="py-2 text-base-400">
+                    <td className="py-2 pr-2 text-base-400">
                       {serviceVisits.map((v) => (
                         <button key={v.id} onClick={() => setModal(v)} className="mr-2 text-violet-500">
                           {v.status === 'done' ? '✓ ' : ''}
@@ -616,6 +622,17 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
                           </span>
                         ))}
                       {serviceVisits.length === 0 && services.length === 0 && <span className="text-base-600">-</span>}
+                    </td>
+                    <td className="py-2 text-base-400">
+                      {meetingVisits.map((v) => (
+                        <button key={v.id} onClick={() => setModal(v)} className="mr-2 text-sky-500" title={v.topic || ''}>
+                          {v.status === 'done' ? '✓ ' : ''}
+                          {fmtDate(v.date)}
+                          {v.time ? ` ${v.time}` : ''}
+                          {v.topic ? ` · ${v.topic}` : ''}
+                        </button>
+                      ))}
+                      {meetingVisits.length === 0 && <span className="text-base-600">-</span>}
                     </td>
                   </tr>
                 ))}
