@@ -54,27 +54,36 @@ export function calendarText(events, { name, feed = false } = {}) {
   return lines.map(fold).join('\r\n') + '\r\n'
 }
 
-// 정기 현장 일정(점검·서비스) → 일정 정보
+// 정기 현장 일정(점검·서비스·미팅) → 일정 정보
+// 제목은 사이트 달력과 같이 "[구분] 현장명"만, 내용은 일정을 눌렀을 때 간략히
+const oneLine = (t) =>
+  String(t || '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*[-·•]\s*/, '').trim())
+    .filter(Boolean)
+    .join(', ')
 export function visitEvent(v, s) {
-  const what =
+  const label = v.type === 'service' ? '서비스' : v.type === 'meeting' ? '미팅' : '점검'
+  const what = `[${label}] ${s.name}`
+  const head =
     v.type === 'service'
-      ? `[서비스] ${s.name} ${v.serviceName || ''}`.trim()
+      ? `서비스: ${v.serviceName || ''}`
       : v.type === 'meeting'
-        ? `[미팅${v.time ? ` ${v.time}` : ''}] ${s.name}${v.topic ? ` · ${v.topic}` : ''}`
-        : `[점검] ${s.name}`
+        ? [`미팅${v.time ? ` ${v.time}` : ''}${v.topic ? ` · ${v.topic}` : ''}`, v.attendees ? `참석: ${v.attendees}` : ''].filter(Boolean).join('\n')
+        : '정기 점검 방문'
   const desc = [
-    v.type === 'service' ? `서비스: ${v.serviceName || ''}` : v.type === 'meeting' ? `미팅${v.topic ? `: ${v.topic}` : ''}${v.attendees ? `\n참석: ${v.attendees}` : ''}` : '정기 점검 방문',
+    head,
     v.status === 'done' ? '상태: 완료' : '상태: 예정',
+    v.good ? `양호: ${oneLine(v.good)}` : '',
+    v.lacking ? `부족: ${oneLine(v.lacking)}` : '',
+    v.improve ? `개선·조치: ${oneLine(v.improve)}` : '',
+    v.discussion ? `협의: ${oneLine(v.discussion)}` : '',
+    v.followUp ? `후속: ${oneLine(v.followUp)}` : '',
+    v.memo ? `메모: ${oneLine(v.memo)}` : '',
     s.workHours ? `근무 시간: ${s.workHours}` : '',
     s.teamLeaderName ? `현장 팀장: ${s.teamLeaderName}${s.teamLeaderPhone ? ` ${s.teamLeaderPhone}` : ''}` : '',
     s.contactName ? `업체 담당: ${s.contactName}${s.contactPhone ? ` ${s.contactPhone}` : ''}` : '',
-    v.good ? `양호한 점: ${v.good}` : '',
-    v.lacking ? `부족한 점: ${v.lacking}` : '',
-    v.improve ? `개선할 점·조치: ${v.improve}` : '',
-    v.discussion ? `협의 내용: ${v.discussion}` : '',
-    v.followUp ? `후속 조치: ${v.followUp}` : '',
-    v.memo ? `메모: ${v.memo}` : '',
-    '(대치남 통합 관리 사이트에서 자동 등록 — 수정은 사이트에서)'
+    '(대치남 관리 사이트 자동 등록 — 수정은 사이트에서)'
   ]
     .filter(Boolean)
     .join('\n')
