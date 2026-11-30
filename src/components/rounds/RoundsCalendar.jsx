@@ -64,23 +64,53 @@ function ResultBox({ tone, label, value, onChange, placeholder }) {
 }
 
 function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
-  const [v, setV] = useState(initial)
+  // 한 번에 여러 구분(점검·서비스·미팅)을 고를 수 있음 — 저장하면 구분마다 일정이 하나씩 만들어짐
+  const [v, setV] = useState({
+    ...initial,
+    inspMemo: initial.type === 'inspection' ? initial.memo || '' : '',
+    svcMemo: initial.type === 'service' ? initial.memo || '' : ''
+  })
+  const [types, setTypes] = useState([initial.type || 'inspection'])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const site = sites.find((s) => s.id === v.siteId)
   const services = site?.services || []
   const isNew = !v.id
+  const has = (t) => types.includes(t)
+  const toggle = (t) => {
+    if (!isNew && t === initial.type) return // 기존 일정의 원래 구분은 그대로 (지우려면 삭제 버튼)
+    setTypes((cur) => (cur.includes(t) ? (cur.length > 1 ? cur.filter((x) => x !== t) : cur) : [...cur, t]))
+  }
 
   const save = async (patch = {}) => {
     const next = { ...v, ...patch }
     if (!next.siteId || !next.date) return setError('현장과 날짜를 선택해주세요.')
-    if (next.type === 'service' && !next.serviceId) return setError('서비스 항목을 선택해주세요. (현장·서비스 항목 탭에서 먼저 등록)')
-    if (next.type === 'service') next.serviceName = services.find((s) => s.id === next.serviceId)?.name || next.serviceName
+    if (types.includes('service') && !next.serviceId) return setError('서비스 항목을 선택해주세요. (현장·서비스 항목 탭에서 먼저 등록)')
+    const base = { siteId: next.siteId, date: next.date, status: next.status || 'planned' }
+    const records = types.map((t) => {
+      const keep = !isNew && t === initial.type ? initial : {}
+      if (t === 'inspection') return { ...keep, ...base, type: 'inspection', good: next.good || '', lacking: next.lacking || '', improve: next.improve || '', memo: next.inspMemo || '' }
+      if (t === 'service')
+        return { ...keep, ...base, type: 'service', serviceId: next.serviceId, serviceName: services.find((x) => x.id === next.serviceId)?.name || next.serviceName || '', memo: next.svcMemo || '' }
+      return {
+        ...keep,
+        ...base,
+        type: 'meeting',
+        time: next.time || '',
+        topic: next.topic || '',
+        attendees: next.attendees || '',
+        discussion: next.discussion || '',
+        followUp: next.followUp || '',
+        showInReport: next.showInReport !== false
+      }
+    })
     setSaving(true)
     setError(null)
     try {
-      const saved = await ops.save('visits', next)
-      if (saved.type === 'service' && saved.status === 'done') await ops.markServiceDone(saved.siteId, saved.serviceId, saved.date)
+      for (const rec of records) {
+        const saved = await ops.save('visits', rec)
+        if (saved.type === 'service' && saved.status === 'done') await ops.markServiceDone(saved.siteId, saved.serviceId, saved.date)
+      }
       onClose()
     } catch (err) {
       setError(err.message)
@@ -108,19 +138,38 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
             ))}
           </select>
         </Label>
-        <div className="grid grid-cols-2 gap-3">
-          <Label text="날짜">
-            <input type="date" className={inputCls} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
-          </Label>
-          <Label text="구분">
-            <select className={inputCls} value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}>
-              <option value="inspection">점검 방문</option>
-              <option value="service">서비스 실행</option>
-              <option value="meeting">미팅</option>
-            </select>
-          </Label>
+        <Label text="날짜">
+          <input type="date" className={inputCls} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
+        </Label>
+        <div>
+          <p className="mb-1 text-xs font-medium text-base-300">
+            구분 <span className="font-normal text-base-500">— 여러 개 선택 가능 (구분마다 일정이 따로 저장돼요)</span>
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              ['inspection', '점검 방문'],
+              ['service', '서비스 실행'],
+              ['meeting', '미팅']
+            ].map(([t, label]) => {
+              const on = has(t)
+              const locked = !isNew && t === initial.type
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => toggle(t)}
+                  className={`focus-ring flex items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium ${
+                    on ? `${TYPE_STYLE[t].cls} border-current` : 'border-base-800 text-base-500 hover:bg-base-900'
+                  } ${locked ? 'cursor-default' : ''}`}
+                >
+                  {on && <Check size={13} />} {label}
+                </button>
+              )
+            })}
+          </div>
+          {!isNew && <p className="mt-1 text-[11px] text-base-500">다른 구분을 더 고르면 같은 날 일정이 새로 추가돼요.</p>}
         </div>
-        {v.type === 'service' && (
+        {has('service') && (
           <Label text="서비스 항목">
             <select className={inputCls} value={v.serviceId || ''} onChange={(e) => setV({ ...v, serviceId: e.target.value })}>
               <option value="">선택</option>
@@ -132,7 +181,7 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
             </select>
           </Label>
         )}
-        {v.type === 'meeting' && (
+        {has('meeting') && (
           <div className="grid grid-cols-[110px_1fr] gap-3">
             <Label text="시간 (선택)">
               <input type="time" className={inputCls} value={v.time || ''} onChange={(e) => setV({ ...v, time: e.target.value })} />
@@ -143,7 +192,7 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
           </div>
         )}
 
-        {v.type === 'inspection' && (
+        {has('inspection') && (
           <div className="space-y-2.5 rounded-lg border border-base-800 p-3">
             <p className="text-xs font-medium text-base-300">
               점검 결과 <span className="font-normal text-base-500">— 점검 완료로 저장하면 월간 보고서 "본사 점검 결과"에 칸별로 들어가요. 한 줄에 하나씩 적어 주세요.</span>
@@ -152,13 +201,14 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
             <ResultBox tone="lack" label="부족한 점" value={v.lacking} onChange={(t) => setV({ ...v, lacking: t })} placeholder={'예: 3층 복도 모서리 먼지\n회의실 유리 손자국'} />
             <ResultBox tone="improve" label="개선할 점 · 조치" value={v.improve} onChange={(t) => setV({ ...v, improve: t })} placeholder={'예: 근무자에게 복도 모서리 청소 전달 완료\n유리 세정 주 1회 → 주 2회로 조정'} />
             <Label text="기타 메모 (선택)">
-              <textarea rows={2} className={inputCls} value={v.memo || ''} onChange={(e) => setV({ ...v, memo: e.target.value })} placeholder="보고서 특이사항에 한 줄로 들어가요" />
+              <textarea rows={2} className={inputCls} value={v.inspMemo || ''} onChange={(e) => setV({ ...v, inspMemo: e.target.value })} placeholder="보고서 특이사항에 한 줄로 들어가요" />
             </Label>
           </div>
         )}
 
-        {v.type === 'meeting' && (
+        {has('meeting') && (
           <div className="space-y-2.5 rounded-lg border border-base-800 p-3">
+            <p className="text-xs font-medium text-base-300">미팅 기록</p>
             <Label text="참석자">
               <input className={inputCls} value={v.attendees || ''} onChange={(e) => setV({ ...v, attendees: e.target.value })} placeholder="예: 업체 김OO 과장, 본사 이OO" />
             </Label>
@@ -171,9 +221,9 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
           </div>
         )}
 
-        {v.type === 'service' && (
-          <Label text="메모">
-            <textarea rows={3} className={inputCls} value={v.memo || ''} onChange={(e) => setV({ ...v, memo: e.target.value })} placeholder="예: 작업 시간, 준비물" />
+        {has('service') && (
+          <Label text="서비스 메모">
+            <textarea rows={2} className={inputCls} value={v.svcMemo || ''} onChange={(e) => setV({ ...v, svcMemo: e.target.value })} placeholder="예: 작업 시간, 준비물" />
           </Label>
         )}
         {!isNew && (
@@ -199,7 +249,7 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
               <Check size={14} /> 완료 처리
             </button>
           )}
-          {!isNew && v.type === 'service' && (
+          {!isNew && initial.type === 'service' && (
             <button
               onClick={() => {
                 onClose()
