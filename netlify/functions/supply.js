@@ -29,6 +29,7 @@ export default async (req) => {
         method: r.purchaseMethod || '',
         status: r.status || 'requested', // requested | approved | delivered | declined
         worker: r.workerName || '',
+        auto: !!r.auto,
         purchasedAt: r.purchasedAt || null,
         deliveredAt: r.deliveredAt || null
       }
@@ -43,9 +44,22 @@ export default async (req) => {
       qty: Number(x.qty) || 0,
       unit: x.unit || '',
       note: x.note || '',
-      updatedAt: x.updatedAt || null
+      updatedAt: x.updatedAt || null,
+      minQty: x.minQty != null && x.minQty !== '' ? Number(x.minQty) : null, // 이 수량 이하가 되면 앱이 자동으로 용품 요청
+      reorderQty: x.reorderQty != null && x.reorderQty !== '' ? Number(x.reorderQty) : null, // 부족 시 자동 요청할 수량
+      barcodes: Object.entries(data.barcodeMap || {})
+        .filter(([, m]) => (m.siteItems && m.siteItems[x.siteId] === x.id) || (!(m.siteItems && m.siteItems[x.siteId]) && String(m.name || '').replace(/\s+/g, '').toLowerCase() === String(x.name || '').replace(/\s+/g, '').toLowerCase()))
+        .map(([code]) => code)
     })).filter((x) => x.name)
-    const invLog = (data.inventoryLog || []).filter((l) => l.itemId && l.at).map((l) => ({ itemId: l.itemId, qty: Number(l.qty) || 0, at: l.at }))
+    // 변동 기록: 누가(workerName)·언제(at)·몇 개(delta)·전→후·스캔/수동 여부까지 함께 내려줌.
+    // undone=true 인 기록(스캔 직후 '되돌리기'로 취소된 것)은 통계에서 사용량으로 세지 않도록 표시를 같이 전달.
+    const invLog = (data.inventoryLog || []).filter((l) => l.itemId && l.at).map((l) => ({
+      id: l.id, itemId: l.itemId, siteId: l.siteId || null, site: siteName[l.siteId] || '', name: l.itemName || '',
+      qty: Number(l.qty) || 0, at: l.at,
+      delta: l.delta != null ? Number(l.delta) : null, before: l.before != null ? Number(l.before) : null,
+      kind: l.kind || '', source: l.source || '', who: l.workerName || '', barcode: l.barcode || '',
+      undone: !!l.undone, undoOf: l.undoOf || null
+    }))
 
     const sites = (data.sites || []).map((s) => ({ id: s.id, name: s.name })).filter((s) => s.name)
 
