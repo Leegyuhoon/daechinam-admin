@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RefreshCw, FileSpreadsheet, Search, Plus, Trash2, ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
-import LoadingBar from './LoadingBar'
 import { downloadXlsx } from '../lib/xlsx'
 import PrintButton from './PrintButton'
 
@@ -15,7 +14,7 @@ const norm = (s) => (s || '').replace(/\s+/g, '').toLowerCase()
 const fmt = (n) => Number(n).toLocaleString('ko-KR')
 const mmdd = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}` }
 const kst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` }
-const KIND = { out: '출고', in: '입고', set: '수량 수정', new: '등록', undo: '되돌림' }
+const KIND = { out: '출고', in: '입고', set: '수량 수정', new: '등록', undo: '되돌림', 'transfer-out': '현장으로 지급', 'transfer-in': '본사에서 지급받음' }
 
 const STATUS = {
   out: { label: '품절', cls: 'bg-red-500/10 text-red-600', rank: 0 },
@@ -44,7 +43,7 @@ function analyze(inventory, invLog, rows, now) {
     for (let i = 1; i < log.length; i++) {
       if (new Date(log[i].at).getTime() < since) continue
       const d = log[i].qty - log[i - 1].qty
-      if (d < 0) { if (!log[i].undone) used += -d } // 스캔 후 '되돌리기'로 취소된 출고는 사용량으로 세지 않음
+      if (d < 0) { if (!log[i].undone && log[i].kind !== 'transfer-out') used += -d } // 본사→현장 지급은 '사용'이 아님 // 스캔 후 '되돌리기'로 취소된 출고는 사용량으로 세지 않음
       else if (log[i].kind !== 'undo') added += d
     }
     const first = log.length ? new Date(log[0].at).getTime() : now
@@ -158,9 +157,7 @@ export default function Inventory() {
   }
   const openAdd = () => setForm({ ...emptyForm, siteId: (data?.sites || []).find((s) => s.name === site)?.id || '' })
   const openEdit = (it) => setForm({ id: it.id, siteId: it.siteId, name: it.name, qty: String(it.qty), unit: it.unit || '', note: it.note || '', minQty: it.minQty != null ? String(it.minQty) : '', reorderQty: it.reorderQty != null ? String(it.reorderQty) : '' })
-  useEffect(() => {
-    load()
-  }, [])
+  useEffect(load, [])
 
   const now = useMemo(() => Date.now(), [data])
   const items = useMemo(() => (data ? analyze(data.inventory || [], data.invLog || [], data.rows || [], now) : []), [data, now])
@@ -193,7 +190,7 @@ export default function Inventory() {
   }
 
   if (error) return <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-400">{error}</div>
-  if (!data) return <LoadingBar tone="dark" className="!py-20" />
+  if (!data) return <div className="py-20 text-center text-sm text-page-sub">불러오는 중…</div>
 
   return (
     <div id="print-stock-status">
