@@ -8,7 +8,9 @@ export default async (req) => {
     const res = await fetch(SOURCE_URL)
     if (!res.ok) throw new Error(`원본 API 응답 오류 (${res.status})`)
     const data = await res.json()
-    const siteName = Object.fromEntries((data.sites || []).map((s) => [s.id, s.name]))
+    // '본사 창고'는 앱에서 현장과 같은 재고 자리(siteId='__hq__')로 관리됨
+    const HQ = { id: '__hq__', name: '본사 창고' }
+    const siteName = Object.fromEntries([HQ, ...(data.sites || [])].map((s) => [s.id, s.name]))
 
     const rows = (data.supplyRequests || []).map((r) => {
       const qty = Number(r.qty) || 0
@@ -61,7 +63,7 @@ export default async (req) => {
       undone: !!l.undone, undoOf: l.undoOf || null
     }))
 
-    const sites = (data.sites || []).map((s) => ({ id: s.id, name: s.name })).filter((s) => s.name)
+    const sites = [HQ, ...(data.sites || [])].map((s) => ({ id: s.id, name: s.name })).filter((s) => s.name)
 
     return new Response(JSON.stringify({ rows, inventory, invLog, sites, generatedAt: new Date().toISOString() }), {
       status: 200,
