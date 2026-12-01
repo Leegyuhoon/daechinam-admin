@@ -74,7 +74,7 @@ function autoRequest(d, item, logId, at) {
   const unit = (item.unit || '').trim() || (last && last.unit) || '개'
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
   return {
-    id: rid(), date: today, siteId: item.siteId, siteName: item.siteId === '__hq__' ? '본사 창고' : ((d.sites || []).find((x) => x.id === item.siteId) || {}).name || '현장 미지정',
+    id: rid(), date: today, siteId: item.siteId, siteName: ((d.sites || []).find((x) => x.id === item.siteId) || {}).name || '현장 미지정',
     workerId: null, workerName: '자동 요청(재고 부족)', itemName: item.name, qty, unit,
     note: `재고 ${item.qty}${unit} · 최소 ${min}${unit} 이하 (${WHO})`,
     status: 'requested', createdAt: at, respondedAt: null, batchId: null, auto: true, autoItemId: item.id, autoLogId: logId
@@ -113,7 +113,7 @@ export default async (req) => {
             ...(req ? { supplyRequests: [...(Array.isArray(d.supplyRequests) ? d.supplyRequests : []), req] } : {})
           }
         }
-        if (b.siteId !== '__hq__' && !d.sites.some((s) => s.id === b.siteId)) throw new Error('현장을 선택해 주세요')
+        if (!d.sites.some((s) => s.id === b.siteId)) throw new Error('현장을 선택해 주세요')
         const item = { id: rid(), siteId: b.siteId, name, qty, unit: String(b.unit || '').trim().slice(0, 20), note: String(b.note || '').trim().slice(0, 200), updatedAt: now, minQty: numOrNull(b.minQty), reorderQty: numOrNull(b.reorderQty) }
         saved = item
         return { ...d, inventory: [...list, item], inventoryLog: [...log, logEntry(item, now, { kind: 'new' })] }
