@@ -230,3 +230,32 @@ body {
   .mr-doc .mr-cols { grid-template-columns: 1fr !important; row-gap: 6px; }
   .mr-doc .mr-photos > figure > div { height: 180px !important; }
 }
+
+/* 불러오는 중 — DAECHINAM 글씨 모양 안에서 골드(사이트 포인트 색)가 흘러가며 색이 바뀜 */
+.brand-loader {
+  display: block;
+  width: 210px;
+  aspect-ratio: 900 / 107;
+  -webkit-mask: url('/brand/logo-text-en.png') center / contain no-repeat;
+  mask: url('/brand/logo-text-en.png') center / contain no-repeat;
+  background: linear-gradient(90deg, #bcc4cb 0%, #bcc4cb 30%, #b9720a 44%, #eb9e18 50%, #b9720a 56%, #bcc4cb 70%, #bcc4cb 100%);
+  background-size: 300% 100%;
+  animation: brand-loader-sweep 1.5s ease-in-out infinite, brand-loader-in 0.35s ease-out both;
+}
+.brand-loader-dark {
+  background-image: linear-gradient(90deg, #c3cad0 0%, #c3cad0 30%, #b9720a 44%, #eb9e18 50%, #b9720a 56%, #c3cad0 70%, #c3cad0 100%);
+}
+.brand-loader-sm {
+  width: 96px;
+}
+@keyframes brand-loader-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+@keyframes brand-loader-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-loader { animation: none; background: #b9720a; opacity: 0.8; }
+}
