@@ -287,7 +287,7 @@ export function scopeCount(scope = []) {
   return { zones: scope.length, items: scope.reduce((n, z) => n + (z.items || []).length, 0) }
 }
 
-// ── 현장 이슈 (팀장 통화 보고 등) ─────────────────────
+// ── 현장 이슈 (전화·어플·문자·방문 보고) ─────────────────────
 export const ISSUE_STATUS = { done: '조치 완료', progress: '조치 중', reported: '업체 담당자 보고', check: '확인 필요' }
 // 우리 쪽 처리가 끝난 상태 (조치 완료 · 업체 담당자에게 보고함)
 export const ISSUE_CLOSED = ['done', 'reported']

@@ -14,7 +14,7 @@ const STATUS_CLS = {
 
 const newItem = () => ({ id: crypto.randomUUID(), issue: '', action: '', status: 'done' })
 
-// 통화(보고) 1건 = 현장 · 날짜 · 보고자 + 이슈 여러 개
+// 보고 1건(전화·어플·문자·방문) = 현장 · 날짜 · 보고자 + 이슈 여러 개
 function IssueModal({ initial, sites, ops, onClose }) {
   const [r, setR] = useState({ ...initial, items: initial.items?.length ? initial.items.map((i) => ({ ...i })) : [newItem()] })
   const [media, setMedia] = useState(initial.media || [])
@@ -58,7 +58,7 @@ function IssueModal({ initial, sites, ops, onClose }) {
   }
 
   return (
-    <Modal title={r.id ? '현장 이슈 수정' : '현장 이슈 기록 (통화·보고 내용)'} onClose={onClose} wide>
+    <Modal title={r.id ? '현장 이슈 수정' : '현장 이슈 기록'} onClose={onClose} wide>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Label text="현장">
@@ -132,7 +132,7 @@ function IssueModal({ initial, sites, ops, onClose }) {
             </div>
           ))}
           <button onClick={() => setR((x) => ({ ...x, items: [...x.items, newItem()] }))} className="flex items-center gap-1 text-xs text-mist-500">
-            <Plus size={13} /> 이슈 추가 (한 통화에 여러 건)
+            <Plus size={13} /> 이슈 추가 (한 번에 여러 건)
           </button>
         </div>
 
@@ -221,7 +221,7 @@ export default function RoundsIssues({ data, ops }) {
           <div className="flex flex-wrap gap-2">
             {list.length > 0 && <PrintButton targetId="print-issues" title={`현장 이슈 기록_${siteFilter ? siteName(siteFilter) : '전체'}_${month}`} />}
             <button onClick={openNew} className={btnPrimary}>
-              <Phone size={14} /> 통화 내용 기록
+              <Plus size={14} /> 이슈 기록
             </button>
           </div>
         </div>
@@ -240,14 +240,14 @@ export default function RoundsIssues({ data, ops }) {
           {openCount > 0 && <span className="ml-auto text-[12px] text-amber-500">미완료 이슈 전체 {openCount}건</span>}
         </div>
         <p className="mt-3 text-[12px] text-base-500">
-          팀장과 통화하면서 들은 그날·그 주의 이슈와 처리 내용을 적어 두세요. 한 번 통화에 여러 건을 함께 적을 수 있고, "월간 보고서에 포함"한 기록은 그달 보고서의 "현장 이슈 · 조치
+          근무자·팀장에게 전화·어플·문자·현장 방문 등으로 보고받은 이슈와 처리 내용을 적어 두세요. 한 번에 여러 건을 함께 적을 수 있고, "월간 보고서에 포함"한 기록은 그달 보고서의 "현장 이슈 · 조치
           내역"에 자동으로 들어가요.
         </p>
       </Card>
 
       {list.length === 0 ? (
         <Card>
-          <p className="py-8 text-center text-xs text-base-500">이 달 기록이 없어요. 팀장과 통화한 뒤 "통화 내용 기록"을 눌러 남겨 보세요.</p>
+          <p className="py-8 text-center text-xs text-base-500">이 달 기록이 없어요. 보고를 받으면 "이슈 기록"을 눌러 남겨 보세요.</p>
         </Card>
       ) : (
         <div id="print-issues" className="space-y-2">
