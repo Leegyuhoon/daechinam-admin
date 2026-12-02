@@ -332,7 +332,8 @@ const lastManager = () => {
 
 export default function RoundsMonthly({ data, ops, onGoCalendar }) {
   const { sites, visits, tickets, executions, reports, issues } = data
-  const [month, setMonth] = useState(shiftMonth(thisMonth(), new Date().getDate() <= 10 ? -1 : 0))
+  // 처음 열면 이번 달 (지난달 보고서는 위쪽 ‹ 화살표로)
+  const [month, setMonth] = useState(thisMonth())
   const [editing, setEditing] = useState(null)
   const [y, m] = month.split('-')
 
