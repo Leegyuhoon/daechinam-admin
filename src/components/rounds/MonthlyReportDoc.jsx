@@ -113,7 +113,8 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
         d: x.date,
         tag: '이슈',
         text: `${it.issue}${it.action ? ` → ${it.action}` : ''}`,
-        warn: it.status && it.status !== 'done' ? ISSUE_STATUS[it.status] : null
+        warn: it.status && it.status !== 'done' ? ISSUE_STATUS[it.status] : null,
+        warnColor: it.status === 'reported' ? '#2F6FB3' : '#A26408'
       }))
     ),
     ...executions.map((e) => ({ d: e.date, tag: '작업', text: `${e.serviceName} 작업 완료${(e.before || []).length + (e.after || []).length ? ' · 별첨 사진' : ''}` }))
@@ -310,7 +311,7 @@ export default function MonthlyReportDoc({ siteName, month, report, data, servic
                   </span>
                   <span>
                     {t.text}
-                    {t.warn && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 600, color: '#A26408' }}>· {t.warn}</span>}
+                    {t.warn && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 600, color: t.warnColor || '#A26408' }}>· {t.warn}</span>}
                   </span>
                 </div>
               ))}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, Trash2, Pencil, Phone, ChevronLeft, ChevronRight, EyeOff } from 'lucide-react'
-import { thisMonth, shiftMonth, todayStr, fmtDate, ISSUE_STATUS, ISSUE_SOURCES, issueItemCount } from '../../lib/rounds'
+import { thisMonth, shiftMonth, todayStr, fmtDate, ISSUE_STATUS, ISSUE_SOURCES, ISSUE_CLOSED, issueItemCount } from '../../lib/rounds'
 import { Modal, Label, Card, inputCls, btnPrimary, btnGhost, btnDanger } from './ui'
 import { MediaPicker, MediaView } from './Media'
 import PrintButton from '../PrintButton'
@@ -8,6 +8,7 @@ import PrintButton from '../PrintButton'
 const STATUS_CLS = {
   done: 'bg-teal-400/10 text-teal-500',
   progress: 'bg-amber-400/10 text-amber-500',
+  reported: 'bg-sky-400/10 text-sky-500',
   check: 'bg-red-400/10 text-red-500'
 }
 
@@ -117,12 +118,12 @@ function IssueModal({ initial, sites, ops, onClose }) {
                 onChange={(e) => setItem(i, { action: e.target.value })}
                 placeholder="어떻게 처리했나요? 예: 팀장이 뚫음 처리 후 시설팀에 배관 점검 요청"
               />
-              <div className="flex gap-1">
+              <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
                 {Object.entries(ISSUE_STATUS).map(([k, v]) => (
                   <button
                     key={k}
                     onClick={() => setItem(i, { status: k })}
-                    className={`focus-ring flex-1 rounded-md border py-1 text-[12px] ${it.status === k ? `${STATUS_CLS[k]} border-current font-medium` : 'border-base-700 text-base-500'}`}
+                    className={`focus-ring rounded-md border px-1 py-1 text-[12px] ${it.status === k ? `${STATUS_CLS[k]} border-current font-medium` : 'border-base-700 text-base-500'}`}
                   >
                     {v}
                   </button>
@@ -136,7 +137,7 @@ function IssueModal({ initial, sites, ops, onClose }) {
         </div>
 
         <div>
-          <p className="mb-1 text-xs text-base-400">팀장이 보내 준 사진·영상 (선택)</p>
+          <p className="mb-1 text-xs text-base-400">근무자가 보내 준 사진·영상 (선택)</p>
           <MediaPicker media={media} onChange={setMedia} onBusyChange={setUploading} />
         </div>
 
@@ -182,11 +183,11 @@ export default function RoundsIssues({ data, ops }) {
       issues
         .filter((x) => x.date?.startsWith(month))
         .filter((x) => !siteFilter || x.siteId === siteFilter)
-        .filter((x) => !onlyOpen || (x.items || []).some((it) => it.status !== 'done'))
+        .filter((x) => !onlyOpen || (x.items || []).some((it) => !ISSUE_CLOSED.includes(it.status || 'done')))
         .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')),
     [issues, month, siteFilter, onlyOpen]
   )
-  const openCount = issues.flatMap((x) => x.items || []).filter((it) => it.status !== 'done').length
+  const openCount = issues.flatMap((x) => x.items || []).filter((it) => !ISSUE_CLOSED.includes(it.status || 'done')).length
 
   const openNew = () => {
     let last = ''
