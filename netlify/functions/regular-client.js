@@ -51,7 +51,7 @@ export default async (req) => {
   const code = url.searchParams.get('c')
   if (!code || code.length < 8) return Response.json({ ok: false, error: '잘못된 링크입니다' }, { status: 400 })
 
-  const store = getStore('regular-ops')
+  const store = getStore({ name: 'regular-ops', consistency: 'strong' })
 
   try {
     const sites = await readCol(store, 'sites')

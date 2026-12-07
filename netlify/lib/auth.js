@@ -20,7 +20,7 @@ export function resolveCode(sites, code) {
 export async function clientSite(req) {
   const code = req.headers.get('x-client-code')
   if (!code) return null
-  const sites = (await getStore('regular-ops').get('sites', { type: 'json' }).catch(() => null)) || []
+  const sites = (await getStore({ name: 'regular-ops', consistency: 'strong' }).get('sites', { type: 'json' }).catch(() => null)) || []
   return resolveCode(sites, code)?.site || null
 }
 

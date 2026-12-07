@@ -8,7 +8,7 @@ export default async (req) => {
   if (!id) return Response.json({ ok: false, error: '잘못된 링크입니다' }, { status: 400 })
 
   try {
-    const store = getStore('regular-ops')
+    const store = getStore({ name: 'regular-ops', consistency: 'strong' })
     const [executions, sites] = await Promise.all([
       store.get('executions', { type: 'json' }).catch(() => null),
       store.get('sites', { type: 'json' }).catch(() => null)

@@ -19,6 +19,7 @@ import {
   textLines
 } from '../../lib/rounds'
 import { printElement } from '../PrintButton'
+import LoadingBar from '../LoadingBar'
 import { Modal, Label, Card, inputCls, btnPrimary, btnGhost, btnDanger, TYPE_STYLE, STATUS_LABEL } from './ui'
 
 function VisitChip({ visit, siteName, onClick }) {
@@ -106,8 +107,9 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
     setSaving(true)
     setError(null)
     try {
-      for (const rec of records) {
-        const saved = await ops.save('visits', rec)
+      // 점검·서비스·미팅을 같이 고르면 한 번에 저장 (나눠 저장하다 앞의 것이 덮어써지는 일 방지)
+      const savedList = await ops.saveMany('visits', records)
+      for (const saved of savedList) {
         if (saved.type === 'service' && saved.status === 'done') await ops.markServiceDone(saved.siteId, saved.serviceId, saved.date)
       }
       onClose()
@@ -275,6 +277,7 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
   const [month, setMonth] = useState(thisMonth())
   const [modal, setModal] = useState(null)
   const [feedOpen, setFeedOpen] = useState(false)
+  const [recoverOpen, setRecoverOpen] = useState(false)
   const [planning, setPlanning] = useState(false)
   const [mobileView, setMobileView] = useState('calendar')
   const [selDate, setSelDate] = useState(todayStr())
@@ -375,7 +378,10 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
             </button>
           </div>
         </div>
-        <div className="mt-2 flex justify-end">
+        <div className="mt-2 flex justify-end gap-4">
+          <button onClick={() => setRecoverOpen(true)} className="flex items-center gap-1 text-xs font-medium text-base-400 hover:underline">
+            <RefreshCw size={13} /> 사라진 일정 찾기
+          </button>
           <button onClick={() => setFeedOpen(true)} className="flex items-center gap-1 text-xs font-medium text-mist-500 hover:underline">
             <CalendarDays size={13} /> 네이버 캘린더 연결
           </button>
@@ -641,8 +647,114 @@ export default function RoundsCalendar({ data, ops, onWriteReport }) {
       </div>
 
       {feedOpen && <CalendarFeedModal onClose={() => setFeedOpen(false)} />}
+      {recoverOpen && <RecoverModal ops={ops} onClose={() => setRecoverOpen(false)} />}
       {modal && <VisitModal initial={modal} sites={activeSites} ops={ops} onClose={() => setModal(null)} onWriteReport={onWriteReport} />}
     </div>
+  )
+}
+
+// 사라진 일정 되살리기 — 변경 기록과 네이버 캘린더에 남은 일정 중 지금 목록에 없는 것을 찾아 골라서 복구
+const recoverErr = (e) => {
+  try {
+    return JSON.parse(String(e.message).replace(/^[^{]*/, '')).error || e.message
+  } catch {
+    return e.message
+  }
+}
+const TYPE_KO = { inspection: '점검', service: '서비스', meeting: '미팅' }
+function RecoverModal({ ops, onClose }) {
+  const [res, setRes] = useState(null)
+  const [pick, setPick] = useState({})
+  const [busy, setBusy] = useState(true)
+  const [msg, setMsg] = useState(null)
+  const scan = () => {
+    setBusy(true)
+    setMsg(null)
+    api
+      .naverCalendar({ action: 'recoverScan' })
+      .then((r) => {
+        setRes(r)
+        setPick(Object.fromEntries(r.missing.filter((m) => m.siteFound).map((m) => [m.visit.id, true])))
+      })
+      .catch((e) => setMsg({ err: true, text: recoverErr(e) }))
+      .finally(() => setBusy(false))
+  }
+  useEffect(() => {
+    scan()
+  }, [])
+  const ids = Object.keys(pick).filter((k) => pick[k])
+  const apply = async () => {
+    setBusy(true)
+    try {
+      const r = await api.naverCalendar({ action: 'recoverApply', ids })
+      await ops.reload()
+      setMsg({ text: `일정 ${r.restored}건을 되살렸어요.` })
+      setRes((cur) => cur && { ...cur, missing: cur.missing.filter((m) => !ids.includes(m.visit.id)) })
+      setPick({})
+    } catch (e) {
+      setMsg({ err: true, text: recoverErr(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const detail = (v) =>
+    v.type === 'meeting'
+      ? [v.time, v.topic, v.discussion].filter(Boolean).join(' · ')
+      : v.type === 'service'
+        ? v.serviceName || ''
+        : [v.good && `양호 ${v.good}`, v.lacking && `부족 ${v.lacking}`, v.improve && `개선 ${v.improve}`].filter(Boolean).join(' · ')
+  return (
+    <Modal title="사라진 일정 찾기" onClose={onClose}>
+      <p className="text-xs leading-relaxed text-base-400">
+        변경 기록과 네이버 캘린더에 남아 있는 일정 중 지금 사이트 목록에 없는 것을 찾아요. 직접 삭제한 일정은 나오지 않아요.
+      </p>
+      {busy && !res && <LoadingBar size="sm" />}
+      {res && (
+        <div className="mt-3 space-y-2">
+          <p className="text-[11px] text-base-500">
+            네이버 캘린더 일정 {res.naverChecked}건 확인{res.naverError ? ` · 네이버 확인 실패: ${res.naverError}` : ''}
+          </p>
+          {res.missing.length === 0 ? (
+            <p className="rounded-lg bg-base-900 p-3 text-sm text-base-300">빠진 일정이 없어요.</p>
+          ) : (
+            <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto">
+              {res.missing.map((m) => (
+                <li key={m.visit.id}>
+                  <label className={`flex items-start gap-2 rounded-lg border border-base-700 p-2.5 text-sm ${m.siteFound ? '' : 'opacity-50'}`}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      disabled={!m.siteFound}
+                      checked={!!pick[m.visit.id]}
+                      onChange={(e) => setPick({ ...pick, [m.visit.id]: e.target.checked })}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium text-base-100">
+                        {fmtDate(m.visit.date)} · {m.siteName || '(현장 없음)'} · {TYPE_KO[m.visit.type]}
+                        {m.visit.status === 'done' ? ' (완료)' : ''}
+                      </span>
+                      {detail(m.visit) && <span className="mt-0.5 block truncate text-xs text-base-400">{detail(m.visit)}</span>}
+                      <span className="mt-0.5 block text-[11px] text-base-500">
+                        {m.source}에서 찾음{!m.siteFound ? ' · 현장이 지금 목록에 없어 되살릴 수 없어요' : ''}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {msg && <p className={`mt-3 text-sm ${msg.err ? 'text-red-500' : 'text-teal-600'}`}>{msg.text}</p>}
+      <div className="mt-4 flex justify-end gap-2">
+        <button onClick={scan} disabled={busy} className={btnGhost}>
+          다시 찾기
+        </button>
+        <button onClick={apply} disabled={busy || !ids.length} className={btnPrimary}>
+          선택한 {ids.length}건 되살리기
+        </button>
+      </div>
+    </Modal>
   )
 }
 

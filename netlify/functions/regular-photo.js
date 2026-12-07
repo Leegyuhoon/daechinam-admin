@@ -18,7 +18,7 @@ export default async (req) => {
       if (!isAdmin) {
         // 업체 담당자 페이지에서 문의 사진을 올릴 때 — 현장 접속 코드로 확인
         const code = req.headers.get('x-client-code')
-        const sites = code ? await getStore('regular-ops').get('sites', { type: 'json' }).catch(() => null) : null
+        const sites = code ? await getStore({ name: 'regular-ops', consistency: 'strong' }).get('sites', { type: 'json' }).catch(() => null) : null
         if (!code || !resolveCode(sites || [], code)) {
           return Response.json({ error: '업로드 권한이 없습니다' }, { status: 401 })
         }

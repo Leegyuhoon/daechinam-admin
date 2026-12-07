@@ -215,7 +215,7 @@ function JobForm({ initialJob, onSaved, onCancel }) {
 
       <div className="mt-2 flex items-center gap-1.5 text-xs text-base-400">
         <Wallet size={13} className="text-red-500" />
-        일용직 총액: <span className="font-medium text-base-200">{won(total)}</span>
+        일용직 총액: <span className="font-semibold text-money-500">{won(total)}</span>
         {multiDay && days > 1 && (
           <span className="text-base-500">
             ({Number(job.dayWorkerCount) || 0}명 × {won(Number(job.dayWorkerRate) || 0)} × {days}일)
@@ -528,8 +528,8 @@ export default function SpotJobs() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1 whitespace-nowrap pt-0.5 text-xs font-medium text-base-300">
-                    <Wallet size={12} className="text-red-500" />
-                    {won(j.dayWorkerTotal)}
+                    <Wallet size={12} className="text-money-500" />
+                    <span className="text-money-500">{won(j.dayWorkerTotal)}</span>
                   </div>
                 </button>
 

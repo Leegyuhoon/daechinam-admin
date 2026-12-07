@@ -111,10 +111,10 @@ export async function discoverCalendars() {
 }
 
 export async function readCaldavConfig() {
-  return (await getStore('regular-ops').get(CONFIG_KEY, { type: 'json' }).catch(() => null)) || {}
+  return (await getStore({ name: 'regular-ops', consistency: 'strong' }).get(CONFIG_KEY, { type: 'json' }).catch(() => null)) || {}
 }
 export async function writeCaldavConfig(cfg) {
-  await getStore('regular-ops').setJSON(CONFIG_KEY, cfg)
+  await getStore({ name: 'regular-ops', consistency: 'strong' }).setJSON(CONFIG_KEY, cfg)
 }
 
 const fileOf = (uid) => `${uid.replace(/@.*/, '').replace(/[^A-Za-z0-9_-]/g, '')}.ics`
@@ -159,6 +159,36 @@ export async function removeOurEvents(calHref) {
     })
   )
   return { found: uniq.length, failed: errors.length, error: errors[0] || null }
+}
+
+// 사이트가 넣은 일정(UID visit-…@daechinam) 내용을 모두 읽어 오기 — 사라진 일정 되살리기용
+export async function listOurEventData(calHref) {
+  const body = `<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>`
+  const r = await dav('REPORT', calHref, { body, headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, timeout: 9000 })
+  const out = []
+  const hrefs = []
+  if (r.status < 400) {
+    for (const resp of r.text.split(/<\/(?:[\w-]+:)?response>/i)) {
+      const href = hrefIn(resp)
+      if (!href) continue
+      const data = unwrap(tagText(resp, 'calendar-data') || '')
+      if (/BEGIN:VEVENT/.test(data)) {
+        if (/UID:visit-/.test(data)) out.push(data)
+      } else if (/\/visit-[^/]*\.ics$/.test(href)) hrefs.push(absUrl(href, r.url))
+    }
+  }
+  // REPORT 가 내용을 안 주면 목록을 받아 하나씩 읽기
+  if (!out.length && !hrefs.length) {
+    const l = await dav('PROPFIND', calHref, { body: PROP('<d:getetag/>'), headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' } })
+    for (const h of allHrefs(l.text)) if (/\/visit-[^/]*\.ics$/.test(h)) hrefs.push(absUrl(h, l.url))
+  }
+  await runAll(
+    [...new Set(hrefs)].map((u) => async () => {
+      const g = await dav('GET', u)
+      if (g.status < 300 && /BEGIN:VEVENT/.test(g.text)) out.push(g.text)
+    })
+  )
+  return out
 }
 
 // 진단: 보낸 캘린더에 실제로 무엇이 들어 있는지 + 테스트 일정 하나 넣고 다시 읽어 보기

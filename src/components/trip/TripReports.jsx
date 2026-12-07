@@ -314,7 +314,7 @@ function Editor({ initial, jobs, onSaved, onCancel }) {
               </div>
             ))}
             <p className="text-right text-xs text-base-400">
-              합계 {r.receipts.reduce((n, x) => n + (Number(x.amount) || 0), 0).toLocaleString('ko-KR')}원
+              합계 <span className="font-semibold text-money-500">{r.receipts.reduce((n, x) => n + (Number(x.amount) || 0), 0).toLocaleString('ko-KR')}원</span>
             </p>
           </div>
         )}

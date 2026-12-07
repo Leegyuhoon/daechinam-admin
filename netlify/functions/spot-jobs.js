@@ -22,7 +22,7 @@ export default async (req) => {
     return Response.json({ error: '비밀번호가 필요합니다' }, { status: 401 })
   }
 
-  const store = getStore(STORE_NAME)
+  const store = getStore({ name: STORE_NAME, consistency: 'strong' })
   const url = new URL(req.url)
 
   try {

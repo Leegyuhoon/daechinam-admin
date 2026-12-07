@@ -74,9 +74,9 @@ function analyze(inventory, invLog, rows, now) {
 }
 
 const Kpi = ({ label, value, sub, tone }) => (
-  <div className="rounded-2xl border border-base-800 bg-base-950 p-5">
-    <div className="text-sm text-base-400">{label}</div>
-    <div className={`mt-1 text-3xl font-extrabold tracking-tight ${tone || 'text-base-100'}`}>{value}</div>
+  <div className="min-w-0 rounded-2xl border border-base-800 bg-base-950 p-3.5 sm:p-5">
+    <div className="text-xs text-base-400 sm:text-sm">{label}</div>
+    <div className={`mt-1 break-keep text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl lg:text-3xl ${tone || 'text-base-100'}`}>{value}</div>
     <div className="mt-1 text-xs text-base-500">{sub}</div>
   </div>
 )
@@ -260,7 +260,7 @@ export default function Inventory() {
             <Kpi label="관리 품목" value={`${scope.length}개`} sub={site === '전체' ? `${sites.length - 1}개 현장` : site} />
             <Kpi label="발주 필요" value={`${cnt('out') + cnt('low') + cnt('order')}개`} sub="품절·최소수량 이하·14일 안에 소진 예상" tone={cnt('out') + cnt('low') + cnt('order') ? 'text-red-600' : undefined} />
             <Kpi label="주의" value={`${cnt('soon')}개`} sub="15~30일 안에 소진 예상" tone={cnt('soon') ? 'text-amber-600' : undefined} />
-            <Kpi label="예상 발주 금액" value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `30일치 기준 · 단가 없는 ${needNoPrice}개 제외` : '30일치 기준 권장 수량 × 최근 단가'} />
+            <Kpi label="예상 발주 금액" tone={needCost ? 'text-money-500' : undefined} value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `30일치 기준 · 단가 없는 ${needNoPrice}개 제외` : '30일치 기준 권장 수량 × 최근 단가'} />
           </div>
 
           {needList.length > 0 && (
@@ -279,7 +279,7 @@ export default function Inventory() {
                         <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}</td>
                         <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-amber-600' : 'text-red-600'}`}>{daysText(i)}</td>
                         <td className="py-2.5 pr-3 text-right text-base-200">{i.suggest ? `${fmt(i.suggest)}${i.unit}` : '—'}</td>
-                        <td className="py-2.5 text-right text-base-300">{i.suggestCost != null ? `${fmt(i.suggestCost)}원` : <span className="text-base-500">단가 없음</span>}</td>
+                        <td className="py-2.5 text-right font-semibold tabular-nums text-money-500">{i.suggestCost != null ? `${fmt(i.suggestCost)}원` : <span className="text-base-500">단가 없음</span>}</td>
                       </tr>
                     ))}
                   </tbody>

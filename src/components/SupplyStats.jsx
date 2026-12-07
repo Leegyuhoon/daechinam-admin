@@ -55,19 +55,41 @@ const short = (n) => {
 const pctChange = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? null : 0)
 
 const STATUS = { requested: '요청', approved: '승인', delivered: '전달완료', declined: '거절' }
-const GOLD = '#B9720A', GOLD_SOFT = '#F0C77A', GRAY = '#C9D0D5'
-const PALETTE = ['#B9720A', '#0E7C86', '#5B3FAE', '#C9456B', '#3B7A2A', '#2F6FB3', '#9A6B2F', '#7A8790']
+// 금액은 블루, 수량은 틸 — 늘어남(▲)은 붉은색, 줄어듦(▼)은 청록색
+const BLUE = '#1F5FA8', BLUE_SOFT = '#A8C5E8', TEAL = '#0E7C86', TEAL_SOFT = '#9FD3D7', GRAY = '#C9D0D5'
+const barColor = (metric, strong = true) => (metric === 'amount' ? (strong ? BLUE : BLUE_SOFT) : strong ? TEAL : TEAL_SOFT)
+const PALETTE = ['#1F5FA8', '#0E7C86', '#C2413A', '#5B8FD6', '#3FA7AE', '#E07A72', '#1B3A5C', '#7A8790']
 
 /* ───────────── 그래프 (외부 라이브러리 없이 SVG) ───────────── */
+// 화면 폭에 맞춰 그림 크기를 다시 계산 — 휴대폰에서 글씨가 작아지지 않게
+function useWidth() {
+  const [el, setEl] = useState(null)
+  const [w, setW] = useState(880)
+  useEffect(() => {
+    if (!el) return
+    const update = () => setW(Math.round(el.getBoundingClientRect().width) || 880)
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [el])
+  return [setEl, w]
+}
+
 function TrendChart({ data, metric }) {
-  const W = 880, H = 320, L = 56, R = 16, T = 28, B = 46
+  const [ref, width] = useWidth()
+  const narrow = width < 560
+  const W = Math.max(300, width), H = narrow ? 240 : 320, L = narrow ? 40 : 56, R = narrow ? 6 : 16, T = 24, B = 40
   const max = Math.max(1, ...data.map((d) => d.value))
   const nice = (() => { const p = 10 ** Math.floor(Math.log10(max)); const m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p })()
   const bw = (W - L - R) / Math.max(1, data.length)
-  const every = Math.ceil(data.length / 14)
+  const every = Math.max(1, Math.ceil(46 / bw))
+  const showValue = (d) => d.value > 0 && (bw >= (metric === 'amount' ? 38 : 30) || d.value === max)
   const y = (v) => T + (H - T - B) * (1 - v / nice)
   if (!data.length) return <div className="py-16 text-center text-sm text-base-500">표시할 데이터가 없어요</div>
   return (
+    <div ref={ref} className="w-full">
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="기간별 추이 그래프">
       {[0, 0.25, 0.5, 0.75, 1].map((f) => (
         <g key={f}>
@@ -79,15 +101,16 @@ function TrendChart({ data, metric }) {
         const x = L + i * bw + bw * 0.16, w = bw * 0.68, h = (H - T - B) * (d.value / nice)
         return (
           <g key={d.key}>
-            <rect x={x} y={y(d.value)} width={w} height={Math.max(h, d.value > 0 ? 2 : 0)} rx="4" fill={i === data.length - 1 ? GOLD : GOLD_SOFT} />
-            {(data.length <= 16 || d.value === max) && d.value > 0 && (
-              <text x={x + w / 2} y={y(d.value) - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill="#232930">{metric === 'amount' ? short(d.value) : fmt(d.value)}</text>
+            <rect x={x} y={y(d.value)} width={w} height={Math.max(h, d.value > 0 ? 2 : 0)} rx="4" fill={barColor(metric, i === data.length - 1)} />
+            {showValue(d) && (
+              <text x={x + w / 2} y={y(d.value) - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill={i === data.length - 1 ? (metric === 'amount' ? BLUE : TEAL) : '#3A4148'}>{metric === 'amount' ? short(d.value) : fmt(d.value)}</text>
             )}
             {i % every === 0 && <text x={x + w / 2} y={H - B + 18} textAnchor="middle" fontSize="12" fill="#576068">{d.label}</text>}
           </g>
         )
       })}
     </svg>
+    </div>
   )
 }
 
@@ -97,7 +120,7 @@ function Donut({ rows, metric }) {
   let acc = 0
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 200 200" className="h-44 w-44 shrink-0" role="img" aria-label="비율 그래프">
+      <svg viewBox="0 0 200 200" className="mx-auto h-40 w-40 shrink-0 sm:mx-0 sm:h-44 sm:w-44" role="img" aria-label="비율 그래프">
         <circle cx="100" cy="100" r={R} fill="none" stroke="#F4F6F7" strokeWidth="30" />
         {total > 0 && rows.map((r, i) => {
           const len = (r.value / total) * C
@@ -108,7 +131,7 @@ function Donut({ rows, metric }) {
         <text x="100" y="96" textAnchor="middle" fontSize="12" fill="#7C8790">합계</text>
         <text x="100" y="118" textAnchor="middle" fontSize="18" fontWeight="800" fill="#232930">{metric === 'amount' ? short(total) : fmt(total)}</text>
       </svg>
-      <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
+      <ul className="min-w-[200px] flex-1 space-y-1.5 text-sm">
         {rows.map((r, i) => (
           <li key={r.label} className="flex items-center gap-2">
             <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: PALETTE[i % PALETTE.length] }} />
@@ -133,12 +156,12 @@ function RankBars({ rows, metric, unit }) {
           <li key={r.label}>
             <div className="mb-1 flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-sm font-medium text-base-200"><span className="mr-1.5 text-xs text-base-500">{i + 1}</span>{r.label}</span>
-              <span className="shrink-0 text-sm font-bold text-base-100">{show(r.value)}
+              <span className={`shrink-0 text-sm font-bold tabular-nums ${metric === 'amount' ? 'text-money-500' : 'text-base-100'}`}>{show(r.value)}
                 {ch !== null && r.prev > 0 && <span className={`ml-2 text-xs font-semibold ${ch > 0 ? 'text-red-600' : ch < 0 ? 'text-teal-500' : 'text-base-500'}`}>{ch > 0 ? '▲' : ch < 0 ? '▼' : ''}{Math.abs(ch)}%</span>}
                 {ch === null && <span className="ml-2 text-xs font-semibold text-violet-500">신규</span>}
               </span>
             </div>
-            <div className="h-3.5 overflow-hidden rounded bg-base-900"><div className="h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: GOLD }} /></div>
+            <div className="h-3.5 overflow-hidden rounded bg-base-900"><div className="h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: barColor(metric) }} /></div>
             <div className="mt-1 h-1.5 overflow-hidden rounded bg-base-900" title="이전 기간"><div className="h-full rounded" style={{ width: `${((r.prev || 0) / max) * 100}%`, background: GRAY }} /></div>
           </li>
         )
@@ -150,10 +173,10 @@ function RankBars({ rows, metric, unit }) {
 function Kpi({ label, value, sub, delta, tone }) {
   const Icon = delta == null ? null : delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus
   return (
-    <div className="rounded-2xl border border-base-800 bg-base-950 p-5">
-      <div className="text-sm text-base-400">{label}</div>
-      <div className={`mt-1 text-3xl font-extrabold tracking-tight ${tone || 'text-base-100'}`}>{value}</div>
-      <div className="mt-1 flex items-center gap-1.5 text-xs text-base-500">
+    <div className="min-w-0 rounded-2xl border border-base-800 bg-base-950 p-3.5 sm:p-5">
+      <div className="text-xs text-base-400 sm:text-sm">{label}</div>
+      <div className={`mt-1 break-keep text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl lg:text-3xl ${tone || 'text-base-100'}`}>{value}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-base-500">
         {Icon && <span className={`flex items-center gap-0.5 font-semibold ${delta > 0 ? 'text-red-600' : delta < 0 ? 'text-teal-500' : 'text-base-500'}`}><Icon size={14} />{delta === 0 ? '변동 없음' : `${Math.abs(delta)}%`}</span>}
         <span>{sub}</span>
       </div>
@@ -162,7 +185,7 @@ function Kpi({ label, value, sub, delta, tone }) {
 }
 
 const Card = ({ title, right, children, className = '' }) => (
-  <section className={`rounded-2xl border border-base-800 bg-base-950 p-5 ${className}`}>
+  <section className={`min-w-0 rounded-2xl border border-base-800 bg-base-950 p-4 sm:p-5 ${className}`}>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-base font-bold text-base-100">{title}</h2>
       {right}
@@ -344,10 +367,10 @@ export default function SupplyStats({ embedded = false }) {
 
           {/* 핵심 숫자 */}
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="총 사용 금액" value={`${fmt(sc.amount)}원`} delta={pctChange(sc.amount, sp.amount)} sub={`이전 ${fmt(sp.amount)}원`} tone="text-mist-500" />
+            <Kpi label="총 사용 금액" value={`${fmt(sc.amount)}원`} delta={pctChange(sc.amount, sp.amount)} sub={`이전 ${fmt(sp.amount)}원`} tone="text-money-500" />
             <Kpi label="총 사용 수량" value={`${fmt(sc.qty)}개`} delta={pctChange(sc.qty, sp.qty)} sub={`이전 ${fmt(sp.qty)}개`} />
             <Kpi label="요청 건수" value={`${fmt(sc.count)}건`} delta={pctChange(sc.count, sp.count)} sub={`이전 ${fmt(sp.count)}건`} />
-            <Kpi label="건당 평균 금액" value={`${fmt((sc.count - sc.noPrice) ? sc.amount / (sc.count - sc.noPrice) : 0)}원`} delta={pctChange((sc.count - sc.noPrice) ? sc.amount / (sc.count - sc.noPrice) : 0, (sp.count - sp.noPrice) ? sp.amount / (sp.count - sp.noPrice) : 0)} sub="가격 입력된 건 기준" />
+            <Kpi label="건당 평균 금액" value={`${fmt((sc.count - sc.noPrice) ? sc.amount / (sc.count - sc.noPrice) : 0)}원`} delta={pctChange((sc.count - sc.noPrice) ? sc.amount / (sc.count - sc.noPrice) : 0, (sp.count - sp.noPrice) ? sp.amount / (sp.count - sp.noPrice) : 0)} sub="가격 입력된 건 기준" tone="text-money-500" />
           </div>
           {sc.noPrice > 0 && (
             <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm text-amber-400 print:hidden">
@@ -375,6 +398,7 @@ export default function SupplyStats({ embedded = false }) {
             <Card className="lg:col-span-2" title="이번 기간 vs 이전 기간 비교"
               right={<div className="flex flex-wrap items-center gap-2 print:hidden"><Seg value={cmpTab} onChange={setCmpTab} options={[['item', '품목별'], ['site', '현장별']]} />
                 <button onClick={exportSummary} className="focus-ring flex items-center gap-1 rounded-lg border border-base-700 px-2.5 py-1.5 text-xs text-base-400 hover:bg-base-900"><FileSpreadsheet size={13} /> 엑셀</button></div>}>
+              <p className="mb-1 text-[11px] text-base-500 sm:hidden print:hidden">← 표를 옆으로 밀면 나머지가 보여요</p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-sm">
                   <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
@@ -388,7 +412,7 @@ export default function SupplyStats({ embedded = false }) {
                       return (
                         <tr key={r.label} className="border-b border-base-900">
                           <td className="py-2 pr-3 font-medium text-base-200">{r.label}</td>
-                          <td className="px-3 text-right tabular-nums">{fmt(r.q1)}</td><td className="px-3 text-right font-semibold tabular-nums">{fmt(r.a1)}원</td>
+                          <td className="px-3 text-right tabular-nums">{fmt(r.q1)}</td><td className="px-3 text-right font-semibold tabular-nums text-money-500">{fmt(r.a1)}원</td>
                           <td className="px-3 text-right tabular-nums text-base-500">{fmt(r.q0)}</td><td className="px-3 text-right tabular-nums text-base-500">{fmt(r.a0)}원</td>
                           <td className={`pl-3 text-right font-bold tabular-nums ${ch === null ? 'text-violet-500' : ch > 0 ? 'text-red-600' : ch < 0 ? 'text-teal-500' : 'text-base-500'}`}>
                             {ch === null ? '신규' : ch === 0 ? (r.a0 === 0 && r.a1 === 0 ? '-' : '0%') : `${ch > 0 ? '▲' : '▼'} ${Math.abs(ch)}%`}
@@ -405,6 +429,7 @@ export default function SupplyStats({ embedded = false }) {
 
             <Card className="lg:col-span-2" title={`상세 내역 (${fmt(detail.length)}건)`}
               right={<button onClick={exportExcel} className="focus-ring flex items-center gap-1.5 rounded-lg border border-base-700 px-3 py-1.5 text-xs text-base-400 hover:bg-base-900 print:hidden"><FileSpreadsheet size={14} /> 엑셀 다운로드</button>}>
+              <p className="mb-1 text-[11px] text-base-500 sm:hidden print:hidden">← 표를 옆으로 밀면 나머지가 보여요</p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
@@ -418,7 +443,7 @@ export default function SupplyStats({ embedded = false }) {
                         <td className="py-2 pr-3 tabular-nums text-base-400">{r.date}</td><td className="px-3 text-base-300">{r.site}</td><td className="px-3 font-medium text-base-200">{r.item}</td>
                         <td className="px-3 text-right tabular-nums">{fmt(r.qty)}</td>
                         <td className="px-3 text-right tabular-nums text-base-400">{r.unitPrice != null ? fmt(r.unitPrice) : '-'}</td>
-                        <td className="px-3 text-right font-semibold tabular-nums">{r.amount != null ? `${fmt(r.amount)}원` : <span className="text-amber-500">미입력</span>}</td>
+                        <td className="px-3 text-right font-semibold tabular-nums text-money-500">{r.amount != null ? `${fmt(r.amount)}원` : <span className="text-amber-500">미입력</span>}</td>
                         <td className="px-3 text-base-400">{r.vendor || '-'}</td><td className="pl-3 text-xs text-base-400">{STATUS[r.status] || r.status}</td>
                       </tr>
                     ))}

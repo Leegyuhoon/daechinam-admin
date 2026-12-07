@@ -19,7 +19,7 @@ async function readJson(store, key, fallback) {
 }
 
 export default async (req) => {
-  const store = getStore('regular-ops')
+  const store = getStore({ name: 'regular-ops', consistency: 'strong' })
   const url = new URL(req.url)
 
   try {

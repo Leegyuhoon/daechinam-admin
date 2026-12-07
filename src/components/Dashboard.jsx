@@ -24,8 +24,9 @@ import { hoursOf } from '../lib/hours'
 
 // 월별 추이 — 골드 톤 하나로 통일된 그러데이션 (과거 → 최근 순으로 점점 밝아짐)
 const monthColor = (i, total) => {
-  const lightness = 30 + (i / Math.max(1, total - 1)) * 30 // 30% ~ 60%
-  return `hsl(35, 70%, ${lightness}%)`
+  // 블루 → 틸 계열로 (최근 달일수록 진하게)
+  const t = i / Math.max(1, total - 1)
+  return `hsl(${Math.round(212 - t * 26)}, ${Math.round(68 - t * 18)}%, ${Math.round(32 + t * 24)}%)`
 }
 
 const TONE_CLASSES = {
@@ -404,7 +405,7 @@ export default function Dashboard() {
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-base-800 bg-base-950 p-4 shadow-sm lg:col-span-2">
           <p className="mb-3 text-sm font-medium text-base-200">월별 출퇴근 추이 (최근 {chartData.length}개월)</p>
-          <div className="relative h-64" style={{ filter: 'drop-shadow(0 10px 14px rgba(185,114,10,0.18))' }}>
+          <div className="relative h-64" style={{ filter: 'drop-shadow(0 10px 14px rgba(31,95,168,0.18))' }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <defs>

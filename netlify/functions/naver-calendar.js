@@ -5,7 +5,8 @@
 //   POST {action:'syncAll', kind, offset} → 지난 1개월~앞으로의 일정을 나눠서 보내기
 import { getStore } from '@netlify/blobs'
 import { isAdmin } from '../lib/auth.js'
-import { caldavConfigured, discoverCalendars, readCaldavConfig, writeCaldavConfig, putEvent, runAll, diagnose, removeOurEvents } from '../lib/caldav.js'
+import { caldavConfigured, discoverCalendars, readCaldavConfig, writeCaldavConfig, putEvent, runAll, diagnose, removeOurEvents, listOurEventData } from '../lib/caldav.js'
+import { findMissing } from '../lib/recover.js'
 import { visitEvent, spotEvent } from '../lib/ics.js'
 
 const CHUNK = 25
@@ -53,6 +54,34 @@ export default async (req) => {
       return Response.json({ ok: true, ...(await diagnose(href)) })
     }
 
+    // 사라진 일정 찾기(scan) / 되살리기(apply, ids)
+    if (body.action === 'recoverScan' || body.action === 'recoverApply') {
+      const store = getStore({ name: 'regular-ops', consistency: 'strong' })
+      const cfg = await readCaldavConfig()
+      const sites = (await store.get('sites', { type: 'json' }).catch(() => null)) || []
+      const history = (await store.get('history-visits', { type: 'json' }).catch(() => null)) || []
+      let icsList = []
+      let naverError = null
+      if (caldavConfigured() && cfg.regularHref) {
+        icsList = await listOurEventData(cfg.regularHref).catch((e) => {
+          naverError = e.message || String(e)
+          return []
+        })
+      }
+      const visitsNow = await store.get('visits', { type: 'json' })
+      if (visitsNow != null && !Array.isArray(visitsNow)) throw new Error('일정 데이터 형식 오류')
+      const visits = visitsNow || []
+      const missing = findMissing({ visits, history, icsList, sites })
+      if (body.action === 'recoverScan') {
+        return Response.json({ ok: true, naverChecked: icsList.length, naverError, missing })
+      }
+      const want = new Set(body.ids || [])
+      const now = new Date().toISOString()
+      const add = missing.filter((m) => want.has(m.visit.id) && m.siteFound).map((m) => ({ ...m.visit, updatedAt: now, restoredAt: now }))
+      if (add.length) await store.setJSON('visits', [...visits, ...add])
+      return Response.json({ ok: true, restored: add.length, items: add })
+    }
+
     if (body.action === 'syncAll') {
       const cfg = await readCaldavConfig()
       const kind = body.kind === 'spot' ? 'spot' : 'regular'
@@ -61,7 +90,7 @@ export default async (req) => {
       const from = new Date(Date.now() - 31 * 86400000).toISOString().slice(0, 10)
       let events = []
       if (kind === 'regular') {
-        const store = getStore('regular-ops')
+        const store = getStore({ name: 'regular-ops', consistency: 'strong' })
         const sites = (await store.get('sites', { type: 'json' }).catch(() => null)) || []
         const visits = (await store.get('visits', { type: 'json' }).catch(() => null)) || []
         const siteById = Object.fromEntries(sites.map((s) => [s.id, s]))

@@ -26,7 +26,7 @@ export default async (req) => {
       }
 
       if (role === 'client') {
-        const sites = (await getStore('regular-ops').get('sites', { type: 'json' }).catch(() => null)) || []
+        const sites = (await getStore({ name: 'regular-ops', consistency: 'strong' }).get('sites', { type: 'json' }).catch(() => null)) || []
         const found = resolveCode(sites, code)
         if (!found) return Response.json({ error: '링크가 올바르지 않습니다' }, { status: 404 })
         await saveSub({ endpoint: subscription.endpoint, keys: subscription.keys, role: 'client', siteId: found.site.id, subId: found.sub?.id || null })

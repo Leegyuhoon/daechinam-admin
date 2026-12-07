@@ -4,7 +4,7 @@ import { getStore } from '@netlify/blobs'
 export default async (req) => {
   if (req.method !== 'GET') return new Response('Method Not Allowed', { status: 405 })
   try {
-    const sites = (await getStore('regular-ops').get('sites', { type: 'json' }).catch(() => null)) || []
+    const sites = (await getStore({ name: 'regular-ops', consistency: 'strong' }).get('sites', { type: 'json' }).catch(() => null)) || []
     const names = sites
       .filter((s) => s.active !== false)
       .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
