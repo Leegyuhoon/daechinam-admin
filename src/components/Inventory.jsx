@@ -103,12 +103,12 @@ function CompareBars({ list }) {
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span className="w-16 shrink-0 text-base-500">현재 재고</span>
-            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.qty / max) * 100}%`, background: '#1F5FA8' }} /></div>
+            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.qty / max) * 100}%`, background: '#2F6FB3' }} /></div>
             <span className="w-16 shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-base-200">{fmt(x.qty)}{x.unit}</span>
           </div>
           <div className="mt-1 flex items-center gap-2 text-xs">
             <span className="w-16 shrink-0 text-base-500">30일 사용</span>
-            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.monthly / max) * 100}%`, background: '#A8C5E8' }} /></div>
+            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.monthly / max) * 100}%`, background: '#C3CBD2' }} /></div>
             <span className="w-16 shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-base-200">{fmt(Math.round(x.monthly * 10) / 10)}{x.unit}</span>
           </div>
         </li>
