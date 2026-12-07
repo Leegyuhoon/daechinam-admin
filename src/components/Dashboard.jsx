@@ -24,9 +24,9 @@ import { hoursOf } from '../lib/hours'
 
 // 월별 추이 — 골드 톤 하나로 통일된 그러데이션 (과거 → 최근 순으로 점점 밝아짐)
 const monthColor = (i, total) => {
-  // 블루 → 틸 계열로 (최근 달일수록 진하게)
+  // 틸 → 블루 계열로
   const t = i / Math.max(1, total - 1)
-  return `hsl(${Math.round(212 - t * 26)}, ${Math.round(68 - t * 18)}%, ${Math.round(32 + t * 24)}%)`
+  return `hsl(${Math.round(186 + t * 26)}, ${Math.round(50 + t * 18)}%, ${Math.round(32 + t * 24)}%)`
 }
 
 const TONE_CLASSES = {

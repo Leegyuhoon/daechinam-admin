@@ -55,10 +55,10 @@ const short = (n) => {
 const pctChange = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? null : 0)
 
 const STATUS = { requested: '요청', approved: '승인', delivered: '전달완료', declined: '거절' }
-// 금액은 블루, 수량은 틸 — 늘어남(▲)은 붉은색, 줄어듦(▼)은 청록색
-const BLUE = '#1F5FA8', BLUE_SOFT = '#A8C5E8', TEAL = '#0E7C86', TEAL_SOFT = '#9FD3D7', GRAY = '#C9D0D5'
-const barColor = (metric, strong = true) => (metric === 'amount' ? (strong ? BLUE : BLUE_SOFT) : strong ? TEAL : TEAL_SOFT)
-const PALETTE = ['#1F5FA8', '#0E7C86', '#C2413A', '#5B8FD6', '#3FA7AE', '#E07A72', '#1B3A5C', '#7A8790']
+// 금액은 붉은색, 수량은 블루 — 늘어남(▲)은 붉은색, 줄어듦(▼)은 파란색
+const RED = '#C2413A', RED_SOFT = '#EFB3AE', BLUE = '#1F5FA8', BLUE_SOFT = '#A8C5E8', GRAY = '#C9D0D5'
+const barColor = (metric, strong = true) => (metric === 'amount' ? (strong ? RED : RED_SOFT) : strong ? BLUE : BLUE_SOFT)
+const PALETTE = ['#C2413A', '#1F5FA8', '#0E7C86', '#E07A72', '#5B8FD6', '#3FA7AE', '#8A2B26', '#7A8790']
 
 /* ───────────── 그래프 (외부 라이브러리 없이 SVG) ───────────── */
 // 화면 폭에 맞춰 그림 크기를 다시 계산 — 휴대폰에서 글씨가 작아지지 않게
@@ -103,7 +103,7 @@ function TrendChart({ data, metric }) {
           <g key={d.key}>
             <rect x={x} y={y(d.value)} width={w} height={Math.max(h, d.value > 0 ? 2 : 0)} rx="4" fill={barColor(metric, i === data.length - 1)} />
             {showValue(d) && (
-              <text x={x + w / 2} y={y(d.value) - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill={i === data.length - 1 ? (metric === 'amount' ? BLUE : TEAL) : '#3A4148'}>{metric === 'amount' ? short(d.value) : fmt(d.value)}</text>
+              <text x={x + w / 2} y={y(d.value) - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill={i === data.length - 1 ? (metric === 'amount' ? RED : BLUE) : '#3A4148'}>{metric === 'amount' ? short(d.value) : fmt(d.value)}</text>
             )}
             {i % every === 0 && <text x={x + w / 2} y={H - B + 18} textAnchor="middle" fontSize="12" fill="#576068">{d.label}</text>}
           </g>
@@ -157,7 +157,7 @@ function RankBars({ rows, metric, unit }) {
             <div className="mb-1 flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-sm font-medium text-base-200"><span className="mr-1.5 text-xs text-base-500">{i + 1}</span>{r.label}</span>
               <span className={`shrink-0 text-sm font-bold tabular-nums ${metric === 'amount' ? 'text-money-500' : 'text-base-100'}`}>{show(r.value)}
-                {ch !== null && r.prev > 0 && <span className={`ml-2 text-xs font-semibold ${ch > 0 ? 'text-red-600' : ch < 0 ? 'text-teal-500' : 'text-base-500'}`}>{ch > 0 ? '▲' : ch < 0 ? '▼' : ''}{Math.abs(ch)}%</span>}
+                {ch !== null && r.prev > 0 && <span className={`ml-2 text-xs font-semibold ${ch > 0 ? 'text-red-600' : ch < 0 ? 'text-[#1F5FA8]' : 'text-base-500'}`}>{ch > 0 ? '▲' : ch < 0 ? '▼' : ''}{Math.abs(ch)}%</span>}
                 {ch === null && <span className="ml-2 text-xs font-semibold text-violet-500">신규</span>}
               </span>
             </div>
@@ -177,7 +177,7 @@ function Kpi({ label, value, sub, delta, tone }) {
       <div className="text-xs text-base-400 sm:text-sm">{label}</div>
       <div className={`mt-1 break-keep text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl lg:text-3xl ${tone || 'text-base-100'}`}>{value}</div>
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-base-500">
-        {Icon && <span className={`flex items-center gap-0.5 font-semibold ${delta > 0 ? 'text-red-600' : delta < 0 ? 'text-teal-500' : 'text-base-500'}`}><Icon size={14} />{delta === 0 ? '변동 없음' : `${Math.abs(delta)}%`}</span>}
+        {Icon && <span className={`flex items-center gap-0.5 font-semibold ${delta > 0 ? 'text-red-600' : delta < 0 ? 'text-[#1F5FA8]' : 'text-base-500'}`}><Icon size={14} />{delta === 0 ? '변동 없음' : `${Math.abs(delta)}%`}</span>}
         <span>{sub}</span>
       </div>
     </div>
@@ -414,7 +414,7 @@ export default function SupplyStats({ embedded = false }) {
                           <td className="py-2 pr-3 font-medium text-base-200">{r.label}</td>
                           <td className="px-3 text-right tabular-nums">{fmt(r.q1)}</td><td className="px-3 text-right font-semibold tabular-nums text-money-500">{fmt(r.a1)}원</td>
                           <td className="px-3 text-right tabular-nums text-base-500">{fmt(r.q0)}</td><td className="px-3 text-right tabular-nums text-base-500">{fmt(r.a0)}원</td>
-                          <td className={`pl-3 text-right font-bold tabular-nums ${ch === null ? 'text-violet-500' : ch > 0 ? 'text-red-600' : ch < 0 ? 'text-teal-500' : 'text-base-500'}`}>
+                          <td className={`pl-3 text-right font-bold tabular-nums ${ch === null ? 'text-violet-500' : ch > 0 ? 'text-red-600' : ch < 0 ? 'text-[#1F5FA8]' : 'text-base-500'}`}>
                             {ch === null ? '신규' : ch === 0 ? (r.a0 === 0 && r.a1 === 0 ? '-' : '0%') : `${ch > 0 ? '▲' : '▼'} ${Math.abs(ch)}%`}
                           </td>
                         </tr>
@@ -424,7 +424,7 @@ export default function SupplyStats({ embedded = false }) {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-base-500">증감은 금액 기준이에요. ▲(붉은색)은 늘어난 것, ▼(청록색)은 줄어든 것입니다.</p>
+              <p className="mt-2 text-xs text-base-500">증감은 금액 기준이에요. ▲(붉은색)은 늘어난 것, ▼(파란색)은 줄어든 것입니다.</p>
             </Card>
 
             <Card className="lg:col-span-2" title={`상세 내역 (${fmt(detail.length)}건)`}
