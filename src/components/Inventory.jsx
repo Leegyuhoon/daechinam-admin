@@ -21,8 +21,8 @@ const STATUS = {
   out: { label: '품절', cls: 'bg-violet-500/10 text-violet-500', rank: 0 },
   low: { label: '최소수량 이하', cls: 'bg-violet-500/10 text-violet-500', rank: 1 },
   order: { label: '발주 필요', cls: 'bg-violet-500/10 text-violet-500', rank: 1 },
-  soon: { label: '주의', cls: 'bg-amber-500/15 text-amber-600', rank: 2 },
-  ok: { label: '충분', cls: 'bg-teal-500/10 text-teal-600', rank: 3 },
+  soon: { label: '주의', cls: 'bg-teal-500/10 text-teal-500', rank: 2 },
+  ok: { label: '충분', cls: 'bg-base-800 text-base-300', rank: 3 },
   idle: { label: '사용 없음', cls: 'bg-base-800 text-base-400', rank: 4 },
   thin: { label: '기록 쌓는 중', cls: 'bg-base-800 text-base-400', rank: 5 }
 }
@@ -97,19 +97,19 @@ function CompareBars({ list }) {
     <ul className="space-y-3">
       {list.map((x) => (
         <li key={x.id}>
-          <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 truncate text-base-200">{x.name} <span className="text-base-500">· {x.site}</span></span>
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate font-medium text-base-200">{x.name} <span className="font-normal text-base-500">· {x.site}</span></span>
             <Badge s={x.status} />
           </div>
-          <div className="flex items-center gap-2 text-[11px]">
+          <div className="flex items-center gap-2 text-xs">
             <span className="w-16 shrink-0 text-base-500">현재 재고</span>
-            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.qty / max) * 100}%`, background: '#0E7C86' }} /></div>
-            <span className="w-16 shrink-0 text-right font-semibold text-base-200">{fmt(x.qty)}{x.unit}</span>
+            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.qty / max) * 100}%`, background: '#1F5FA8' }} /></div>
+            <span className="w-16 shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-base-200">{fmt(x.qty)}{x.unit}</span>
           </div>
-          <div className="mt-1 flex items-center gap-2 text-[11px]">
+          <div className="mt-1 flex items-center gap-2 text-xs">
             <span className="w-16 shrink-0 text-base-500">30일 사용</span>
-            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.monthly / max) * 100}%`, background: '#B9720A' }} /></div>
-            <span className="w-16 shrink-0 text-right font-semibold text-base-200">{fmt(Math.round(x.monthly * 10) / 10)}{x.unit}</span>
+            <div className="h-3 flex-1 rounded bg-base-900"><div className="h-3 rounded" style={{ width: `${(x.monthly / max) * 100}%`, background: '#A8C5E8' }} /></div>
+            <span className="w-16 shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-base-200">{fmt(Math.round(x.monthly * 10) / 10)}{x.unit}</span>
           </div>
         </li>
       ))}
@@ -192,7 +192,7 @@ export default function Inventory() {
     downloadXlsx(rows, `재고소진예상_${site}_${new Date().toLocaleDateString('sv-SE')}`, '재고 현황')
   }
 
-  if (error) return <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-400">{error}</div>
+  if (error) return <div className="rounded-xl border border-page-border bg-page-soft p-4 text-sm text-page-text">{error}</div>
   if (!data) return <LoadingBar tone="dark" className="!py-20" />
 
   return (
@@ -207,8 +207,8 @@ export default function Inventory() {
           <button onClick={() => navigate(-1)} className="focus-ring flex items-center gap-1.5 rounded-lg border border-page-border bg-page-soft px-3 py-1.5 text-xs text-page-sub hover:bg-page-border hover:text-page-text"><ArrowLeft size={14} /> <span className="hidden sm:inline">뒤로가기</span></button>
         </div>
       </div>
-      <p className="mb-4 text-xs text-page-sub print:hidden">앱의 '현장별 재고'와 같은 데이터예요 — 여기서 고치면 앱에도, 앱에서 고치면 여기에도 반영됩니다. 수량이 줄어든 만큼을 사용량으로 계산해요.</p>
-      {notice && <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm text-amber-500 print:hidden">{notice}</div>}
+      <p className="mb-4 text-xs leading-relaxed text-page-sub print:hidden"><span className="block">앱의 '현장별 재고'와 연동돼요.</span><span className="block">줄어든 수량을 사용량으로 계산해요.</span></p>
+      {notice && <div className="mb-4 rounded-xl border border-page-border bg-page-soft p-3.5 text-sm text-page-text print:hidden">{notice}</div>}
 
       {form && (
         <form onSubmit={submit} className="mb-5 grid grid-cols-2 gap-3 rounded-2xl border border-base-800 bg-base-950 p-4 sm:grid-cols-6 print:hidden">
@@ -258,14 +258,28 @@ export default function Inventory() {
 
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="관리 품목" value={`${scope.length}개`} sub={site === '전체' ? `${sites.length - 1}개 현장` : site} />
-            <Kpi label="발주 필요" value={`${cnt('out') + cnt('low') + cnt('order')}개`} sub="품절·최소수량 이하·14일 안에 소진 예상" tone={cnt('out') + cnt('low') + cnt('order') ? 'text-violet-500' : undefined} />
-            <Kpi label="주의" value={`${cnt('soon')}개`} sub="15~30일 안에 소진 예상" tone={cnt('soon') ? 'text-amber-600' : undefined} />
-            <Kpi label="예상 발주 금액" tone={needCost ? 'text-money-500' : undefined} value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `30일치 기준 · 단가 없는 ${needNoPrice}개 제외` : '30일치 기준 권장 수량 × 최근 단가'} />
+            <Kpi label="발주 필요" value={`${cnt('out') + cnt('low') + cnt('order')}개`} sub="품절·14일 안 소진" tone={cnt('out') + cnt('low') + cnt('order') ? 'text-violet-500' : undefined} />
+            <Kpi label="주의" value={`${cnt('soon')}개`} sub="15~30일 안 소진" tone={cnt('soon') ? 'text-teal-500' : undefined} />
+            <Kpi label="예상 발주 금액" tone={needCost ? 'text-money-500' : undefined} value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `단가 없는 ${needNoPrice}개 제외` : '30일치 × 최근 단가'} />
           </div>
 
           {needList.length > 0 && (
             <Card title={`발주 필요 목록 (${needList.length}개)`}>
-              <div className="overflow-x-auto">
+              <ul className="divide-y divide-base-800 sm:hidden">
+                {needList.map((i) => (
+                  <li key={i.id} className="py-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 truncate text-sm font-medium text-base-100">{i.name} <span className="font-normal text-base-500">· {i.site}</span></span>
+                      <span className={`shrink-0 text-xs font-semibold ${i.status === 'soon' ? 'text-teal-500' : 'text-violet-500'}`}>{daysText(i)}</span>
+                    </div>
+                    <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-base-400">
+                      <span className="whitespace-nowrap">재고 <b className="text-base-200">{fmt(i.qty)}{i.unit}</b> · 권장 <b className="text-base-200">{i.suggest ? `${fmt(i.suggest)}${i.unit}` : '—'}</b></span>
+                      <span className="whitespace-nowrap font-semibold tabular-nums">{i.suggestCost != null ? <span className="text-money-500">{fmt(i.suggestCost)}원</span> : <span className="text-base-500">단가 없음</span>}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
                     <th className="py-2 pr-3 font-medium">품목</th><th className="py-2 pr-3 font-medium">현장</th><th className="py-2 pr-3 text-right font-medium">재고</th>
@@ -277,7 +291,7 @@ export default function Inventory() {
                         <td className="py-2.5 pr-3 text-base-100">{i.name}</td>
                         <td className="py-2.5 pr-3 text-base-400">{i.site}</td>
                         <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}</td>
-                        <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-amber-600' : 'text-violet-500'}`}>{daysText(i)}</td>
+                        <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-teal-500' : 'text-violet-500'}`}>{daysText(i)}</td>
                         <td className="py-2.5 pr-3 text-right text-base-200">{i.suggest ? `${fmt(i.suggest)}${i.unit}` : '—'}</td>
                         <td className="py-2.5 text-right font-semibold tabular-nums text-money-500">{i.suggestCost != null ? `${fmt(i.suggestCost)}원` : <span className="text-base-500">단가 없음</span>}</td>
                       </tr>
@@ -289,15 +303,16 @@ export default function Inventory() {
           )}
 
           {compare.length > 0 && (
-            <Card title="품목별 재고 vs 30일 사용량" right={<span className="text-xs text-base-500">사용량이 있는 품목 · 급한 순</span>}>
+            <Card title="품목별 재고 vs 30일 사용량" right={<span className="text-xs text-base-500">급한 순</span>}>
               <CompareBars list={compare} />
             </Card>
           )}
 
-          <Card title="최근 재고 변동 기록" right={<span className="text-xs text-base-500">누가·언제·몇 개 (앱 스캔·수정 포함)</span>}>
+          <Card title="최근 재고 변동 기록" right={<span className="text-xs text-base-500">앱 스캔·수정 포함</span>}>
             {recentLog.length === 0 ? (
               <p className="py-4 text-center text-sm text-base-500">아직 기록이 없어요.</p>
             ) : (
+              <><p className="mb-1 text-xs text-base-500 sm:hidden">← 옆으로 밀어서 보기</p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
@@ -311,19 +326,39 @@ export default function Inventory() {
                         <td className="py-2 pr-3 text-base-400">{l.site}</td>
                         <td className="py-2 pr-3 text-base-100">{l.name}{l.undone && <span className="ml-1 text-xs text-base-500">(취소됨)</span>}</td>
                         <td className="whitespace-nowrap py-2 pr-3 text-base-300">{KIND[l.kind] || '변동'}{l.source === 'scan' || l.source === 'scan-manual' ? <span className="ml-1 rounded bg-base-900 px-1.5 py-0.5 text-[10px] text-base-400">스캔</span> : null}</td>
-                        <td className={`py-2 pr-3 text-right font-semibold ${l.delta > 0 ? 'text-blue-600' : l.delta < 0 ? 'text-amber-600' : 'text-base-300'}`}>{l.delta == null ? '—' : l.delta > 0 ? `+${fmt(l.delta)}` : fmt(l.delta)}</td>
+                        <td className={`py-2 pr-3 text-right font-semibold ${l.delta > 0 ? 'text-teal-500' : l.delta < 0 ? 'text-violet-500' : 'text-base-300'}`}>{l.delta == null ? '—' : l.delta > 0 ? `+${fmt(l.delta)}` : fmt(l.delta)}</td>
                         <td className="whitespace-nowrap py-2 pr-3 text-right text-base-300">{l.before == null ? '—' : `${fmt(l.before)} → `}{fmt(l.qty)}</td>
                         <td className="py-2 text-base-300">{l.who || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div></>
             )}
           </Card>
 
           <Card title={`전체 재고 (${shown.length}개)`}>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-base-800 sm:hidden">
+              {shown.map((i) => (
+                <li key={i.id} className="py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-medium text-base-100">{i.name} <span className="font-normal text-base-500">· {i.site}</span></span>
+                    <Badge s={i.status} />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-xs text-base-400">
+                    <span className="min-w-0 truncate">재고 <b className="text-base-200">{fmt(i.qty)}{i.unit}</b> · {daysText(i)}{i.unitPrice != null && <> · 단가 <span className="font-semibold text-money-500">{fmt(i.unitPrice)}원</span></>}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 print:hidden">
+                      <button disabled={busyId === i.id || i.qty <= 0} onClick={() => bump(i, -1)} className="focus-ring h-7 w-7 rounded-md border border-base-700 text-base-300 disabled:opacity-40" aria-label="1 줄이기">−</button>
+                      <button disabled={busyId === i.id} onClick={() => bump(i, 1)} className="focus-ring h-7 w-7 rounded-md border border-base-700 text-base-300 disabled:opacity-40" aria-label="1 늘리기">+</button>
+                      <button onClick={() => openEdit(i)} className="focus-ring rounded-md border border-base-700 px-2 py-1 text-xs text-base-400">수정</button>
+                      <button disabled={busyId === i.id} onClick={() => remove(i)} className="focus-ring p-1 text-base-500 disabled:opacity-40" aria-label="삭제"><Trash2 size={14} /></button>
+                    </span>
+                  </div>
+                </li>
+              ))}
+              {shown.length === 0 && <li className="py-8 text-center text-sm text-base-500">조건에 맞는 품목이 없어요.</li>}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[900px] text-sm">
                 <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
                   <th className="py-2 pr-3 font-medium">현장</th><th className="py-2 pr-3 font-medium">품목</th><th className="py-2 pr-3 text-right font-medium">재고</th>
@@ -335,11 +370,11 @@ export default function Inventory() {
                     <tr key={i.id} className="border-b border-base-800/60 last:border-0">
                       <td className="py-2.5 pr-3 text-base-400">{i.site}</td>
                       <td className="py-2.5 pr-3 text-base-100">{i.name}{i.note && <span className="ml-1.5 text-xs text-base-500">{i.note}</span>}{i.barcodes && i.barcodes.length > 0 && <span className="ml-1.5 rounded bg-base-900 px-1.5 py-0.5 text-[10px] text-base-400">바코드 {i.barcodes.length}</span>}</td>
-                      <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}{i.minQty != null && <div className="text-[11px] font-normal text-base-500">최소 {fmt(i.minQty)}{i.reorderQty ? ` · 요청 ${fmt(i.reorderQty)}` : ''}</div>}</td>
+                      <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}{i.minQty != null && <div className="text-xs font-normal text-base-500">최소 {fmt(i.minQty)}{i.reorderQty ? ` · 요청 ${fmt(i.reorderQty)}` : ''}</div>}</td>
                       <td className="py-2.5 pr-3 text-right text-base-300">{i.used ? `${fmt(i.used)}${i.unit}` : '—'}</td>
                       <td className="py-2.5 pr-3 text-right text-base-300">{i.added ? `${fmt(i.added)}${i.unit}` : '—'}</td>
                       <td className="py-2.5 pr-3 text-base-300">{daysText(i)}</td>
-                      <td className="py-2.5 pr-3 text-right text-base-300">{i.unitPrice != null ? `${fmt(i.unitPrice)}원` : '—'}</td>
+                      <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-money-500">{i.unitPrice != null ? `${fmt(i.unitPrice)}원` : <span className="font-normal text-base-500">—</span>}</td>
                       <td className="py-2.5 pr-3"><Badge s={i.status} /></td>
                       <td className="py-2.5 text-right print:hidden">
                         <div className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -356,8 +391,8 @@ export default function Inventory() {
               </table>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-base-500">
-              · 사용량은 수량을 줄인 기록(앱·이 화면 모두)으로 계산해요. 기록이 14일보다 짧으면 '기록 쌓는 중'으로 표시됩니다.<br />
-              · 최근 단가는 같은 현장·같은 품목명으로 요청·구매한 내역에서 가져와요{noBuy ? ` (연결된 구매 내역이 없는 품목 ${noBuy}개는 '—')` : ''}. 이름을 똑같이 써야 연결돼요.
+              <span className="block">· 사용량은 줄어든 수량으로 계산해요. 기록이 14일 미만이면 '기록 쌓는 중'이에요.</span>
+              <span className="block">· 최근 단가는 같은 현장·품목명의 구매 내역에서 가져와요{noBuy ? ` (없는 품목 ${noBuy}개는 '—')` : ''}.</span>
             </p>
           </Card>
         </>

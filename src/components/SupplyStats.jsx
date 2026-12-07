@@ -55,10 +55,10 @@ const short = (n) => {
 const pctChange = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? null : 0)
 
 const STATUS = { requested: '요청', approved: '승인', delivered: '전달완료', declined: '거절' }
-// 색 규칙: 금액 숫자만 붉은색 · 그래프·막대는 블루/틸 · 늘어남 ▲ 앰버 · 줄어듦 ▼ 틸
+// 색 규칙: 금액 숫자만 붉은색 · 그래프·막대는 블루 · 늘어남 ▲ 보라 · 줄어듦 ▼ 틸
 const BLUE = '#1F5FA8', BLUE_SOFT = '#A8C5E8', GRAY = '#C9D0D5'
 const barColor = (_metric, strong = true) => (strong ? BLUE : BLUE_SOFT)
-const UP = 'text-amber-500', DOWN = 'text-teal-500'
+const UP = 'text-violet-500', DOWN = 'text-teal-500'
 const PALETTE = ['#1F5FA8', '#0E7C86', '#5B8FD6', '#3FA7AE', '#1B3A5C', '#9BC0E6', '#8FCFD3', '#AEB6BC']
 
 /* ───────────── 그래프 (외부 라이브러리 없이 SVG) ───────────── */
@@ -104,7 +104,7 @@ function TrendChart({ data, metric }) {
           <g key={d.key}>
             <rect x={x} y={y(d.value)} width={w} height={Math.max(h, d.value > 0 ? 2 : 0)} rx="4" fill={barColor(metric, i === data.length - 1)} />
             {showValue(d) && (
-              <text x={x + w / 2} y={y(d.value) - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill="#232930">{metric === 'amount' ? short(d.value) : fmt(d.value)}</text>
+              <text x={x + w / 2} y={y(d.value) - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill={metric === 'amount' ? '#C2413A' : '#232930'}>{metric === 'amount' ? short(d.value) : fmt(d.value)}</text>
             )}
             {i % every === 0 && <text x={x + w / 2} y={H - B + 18} textAnchor="middle" fontSize="12" fill="#576068">{d.label}</text>}
           </g>
@@ -159,7 +159,7 @@ function RankBars({ rows, metric, unit }) {
               <span className="min-w-0 truncate text-sm font-medium text-base-200"><span className="mr-1.5 text-xs text-base-500">{i + 1}</span>{r.label}</span>
               <span className={`shrink-0 text-sm font-bold tabular-nums ${metric === 'amount' ? 'text-money-500' : 'text-base-100'}`}>{show(r.value)}
                 {ch !== null && r.prev > 0 && <span className={`ml-2 text-xs font-semibold ${ch > 0 ? UP : ch < 0 ? DOWN : 'text-base-500'}`}>{ch > 0 ? '▲' : ch < 0 ? '▼' : ''}{Math.abs(ch)}%</span>}
-                {ch === null && <span className="ml-2 text-xs font-semibold text-violet-500">신규</span>}
+                {ch === null && <span className="ml-2 rounded border border-base-700 px-1 text-xs font-semibold text-base-400">신규</span>}
               </span>
             </div>
             <div className="h-3.5 overflow-hidden rounded bg-base-900"><div className="h-full rounded" style={{ width: `${(r.value / max) * 100}%`, background: barColor(metric) }} /></div>
@@ -337,7 +337,7 @@ export default function SupplyStats({ embedded = false }) {
         </div>
       </div>
 
-      {error && <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-400">{error}</div>}
+      {error && <div className="mb-4 rounded-xl border border-page-border bg-page-soft p-4 text-sm text-page-text">{error}</div>}
       {!all && !error && <LoadingBar tone="dark" className="!py-20" />}
 
       {all && (
@@ -371,14 +371,14 @@ export default function SupplyStats({ embedded = false }) {
 
           {/* 핵심 숫자 */}
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="총 사용 금액" value={`${fmt(sc.amount)}원`} delta={pctChange(sc.amount, sp.amount)} sub={`이전 ${fmt(sp.amount)}원`} tone="text-money-500" />
+            <Kpi label="총 사용 금액" value={`${fmt(sc.amount)}원`} delta={pctChange(sc.amount, sp.amount)} sub={<>이전 <span className="text-money-400">{fmt(sp.amount)}원</span></>} tone="text-money-500" />
             <Kpi label="총 사용 수량" value={`${fmt(sc.qty)}개`} delta={pctChange(sc.qty, sp.qty)} sub={`이전 ${fmt(sp.qty)}개`} />
             <Kpi label="요청 건수" value={`${fmt(sc.count)}건`} delta={pctChange(sc.count, sp.count)} sub={`이전 ${fmt(sp.count)}건`} />
             <Kpi label="건당 평균 금액" value={`${fmt((sc.count - sc.noPrice) ? sc.amount / (sc.count - sc.noPrice) : 0)}원`} delta={pctChange((sc.count - sc.noPrice) ? sc.amount / (sc.count - sc.noPrice) : 0, (sp.count - sp.noPrice) ? sp.amount / (sp.count - sp.noPrice) : 0)} sub="가격 입력된 건 기준" tone="text-money-500" />
           </div>
           {sc.noPrice > 0 && (
-            <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm text-amber-400 print:hidden">
-              <b className="block">가격 없는 {sc.noPrice}건은 금액 합계에서 빠졌어요.</b>
+            <div className="mb-5 rounded-xl border border-page-border bg-page-soft p-3.5 text-sm text-page-sub print:hidden">
+              <b className="block text-page-text">가격 없는 {sc.noPrice}건은 금액 합계에서 빠졌어요.</b>
               <span className="block">어플 → 관리자 → 용품 → 구매 정보에서 입력해 주세요.</span>
             </div>
           )}
@@ -403,7 +403,7 @@ export default function SupplyStats({ embedded = false }) {
             <Card className="lg:col-span-2" title="이번 기간 vs 이전 기간 비교"
               right={<div className="flex flex-wrap items-center gap-2 print:hidden"><Seg value={cmpTab} onChange={setCmpTab} options={[['item', '품목별'], ['site', '현장별']]} />
                 <button onClick={exportSummary} className="focus-ring flex items-center gap-1 rounded-lg border border-base-700 px-2.5 py-1.5 text-xs text-base-400 hover:bg-base-900"><FileSpreadsheet size={13} /> 엑셀</button></div>}>
-              <p className="mb-1 text-[11px] text-base-500 sm:hidden print:hidden">← 옆으로 밀어서 보기</p>
+              <p className="mb-1 text-xs text-base-500 sm:hidden print:hidden">← 옆으로 밀어서 보기</p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-sm">
                   <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
@@ -418,8 +418,8 @@ export default function SupplyStats({ embedded = false }) {
                         <tr key={r.label} className="border-b border-base-900">
                           <td className="py-2 pr-3 font-medium text-base-200">{r.label}</td>
                           <td className="px-3 text-right tabular-nums">{fmt(r.q1)}</td><td className="px-3 text-right font-semibold tabular-nums text-money-500">{fmt(r.a1)}원</td>
-                          <td className="px-3 text-right tabular-nums text-base-500">{fmt(r.q0)}</td><td className="px-3 text-right tabular-nums text-base-500">{fmt(r.a0)}원</td>
-                          <td className={`pl-3 text-right font-bold tabular-nums ${ch === null ? 'text-violet-500' : ch > 0 ? UP : ch < 0 ? DOWN : 'text-base-500'}`}>
+                          <td className="px-3 text-right tabular-nums text-base-500">{fmt(r.q0)}</td><td className="px-3 text-right tabular-nums text-money-400">{fmt(r.a0)}원</td>
+                          <td className={`pl-3 text-right font-bold tabular-nums ${ch === null ? 'text-base-400' : ch > 0 ? UP : ch < 0 ? DOWN : 'text-base-500'}`}>
                             {ch === null ? '신규' : ch === 0 ? (r.a0 === 0 && r.a1 === 0 ? '-' : '0%') : `${ch > 0 ? '▲' : '▼'} ${Math.abs(ch)}%`}
                           </td>
                         </tr>
@@ -429,12 +429,12 @@ export default function SupplyStats({ embedded = false }) {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-base-500">증감은 금액 기준 · <span className="text-amber-500">▲ 늘어남</span> · <span className="text-teal-500">▼ 줄어듦</span></p>
+              <p className="mt-2 text-xs text-base-500">증감은 금액 기준 · <span className="text-violet-500">▲ 늘어남</span> · <span className="text-teal-500">▼ 줄어듦</span></p>
             </Card>
 
             <Card className="lg:col-span-2" title={`상세 내역 (${fmt(detail.length)}건)`}
               right={<button onClick={exportExcel} className="focus-ring flex items-center gap-1.5 rounded-lg border border-base-700 px-3 py-1.5 text-xs text-base-400 hover:bg-base-900 print:hidden"><FileSpreadsheet size={14} /> 엑셀 다운로드</button>}>
-              <p className="mb-1 text-[11px] text-base-500 sm:hidden print:hidden">← 옆으로 밀어서 보기</p>
+              <p className="mb-1 text-xs text-base-500 sm:hidden print:hidden">← 옆으로 밀어서 보기</p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead><tr className="border-b border-base-800 text-left text-xs text-base-500">
@@ -447,8 +447,8 @@ export default function SupplyStats({ embedded = false }) {
                       <tr key={r.id} className="border-b border-base-900">
                         <td className="py-2 pr-3 tabular-nums text-base-400">{r.date}</td><td className="px-3 text-base-300">{r.site}</td><td className="px-3 font-medium text-base-200">{r.item}</td>
                         <td className="px-3 text-right tabular-nums">{fmt(r.qty)}</td>
-                        <td className="px-3 text-right tabular-nums text-base-400">{r.unitPrice != null ? fmt(r.unitPrice) : '-'}</td>
-                        <td className="px-3 text-right font-semibold tabular-nums text-money-500">{r.amount != null ? `${fmt(r.amount)}원` : <span className="text-amber-500">미입력</span>}</td>
+                        <td className="px-3 text-right tabular-nums text-money-400">{r.unitPrice != null ? `${fmt(r.unitPrice)}원` : <span className="text-base-500">-</span>}</td>
+                        <td className="px-3 text-right font-semibold tabular-nums text-money-500">{r.amount != null ? `${fmt(r.amount)}원` : <span className="font-normal text-base-500">미입력</span>}</td>
                         <td className="px-3 text-base-400">{r.vendor || '-'}</td><td className="pl-3 text-xs text-base-400">{STATUS[r.status] || r.status}</td>
                       </tr>
                     ))}
