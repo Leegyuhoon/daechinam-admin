@@ -18,9 +18,9 @@ const kst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3);
 const KIND = { out: '출고', in: '입고', set: '수량 수정', new: '등록', undo: '되돌림', 'transfer-out': '현장으로 지급', 'transfer-in': '본사에서 지급받음' }
 
 const STATUS = {
-  out: { label: '품절', cls: 'bg-red-500/10 text-red-600', rank: 0 },
-  low: { label: '최소수량 이하', cls: 'bg-red-500/10 text-red-600', rank: 1 },
-  order: { label: '발주 필요', cls: 'bg-red-500/10 text-red-600', rank: 1 },
+  out: { label: '품절', cls: 'bg-violet-500/10 text-violet-500', rank: 0 },
+  low: { label: '최소수량 이하', cls: 'bg-violet-500/10 text-violet-500', rank: 1 },
+  order: { label: '발주 필요', cls: 'bg-violet-500/10 text-violet-500', rank: 1 },
   soon: { label: '주의', cls: 'bg-amber-500/15 text-amber-600', rank: 2 },
   ok: { label: '충분', cls: 'bg-teal-500/10 text-teal-600', rank: 3 },
   idle: { label: '사용 없음', cls: 'bg-base-800 text-base-400', rank: 4 },
@@ -258,7 +258,7 @@ export default function Inventory() {
 
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="관리 품목" value={`${scope.length}개`} sub={site === '전체' ? `${sites.length - 1}개 현장` : site} />
-            <Kpi label="발주 필요" value={`${cnt('out') + cnt('low') + cnt('order')}개`} sub="품절·최소수량 이하·14일 안에 소진 예상" tone={cnt('out') + cnt('low') + cnt('order') ? 'text-red-600' : undefined} />
+            <Kpi label="발주 필요" value={`${cnt('out') + cnt('low') + cnt('order')}개`} sub="품절·최소수량 이하·14일 안에 소진 예상" tone={cnt('out') + cnt('low') + cnt('order') ? 'text-violet-500' : undefined} />
             <Kpi label="주의" value={`${cnt('soon')}개`} sub="15~30일 안에 소진 예상" tone={cnt('soon') ? 'text-amber-600' : undefined} />
             <Kpi label="예상 발주 금액" tone={needCost ? 'text-money-500' : undefined} value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `30일치 기준 · 단가 없는 ${needNoPrice}개 제외` : '30일치 기준 권장 수량 × 최근 단가'} />
           </div>
@@ -277,7 +277,7 @@ export default function Inventory() {
                         <td className="py-2.5 pr-3 text-base-100">{i.name}</td>
                         <td className="py-2.5 pr-3 text-base-400">{i.site}</td>
                         <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}</td>
-                        <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-amber-600' : 'text-red-600'}`}>{daysText(i)}</td>
+                        <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-amber-600' : 'text-violet-500'}`}>{daysText(i)}</td>
                         <td className="py-2.5 pr-3 text-right text-base-200">{i.suggest ? `${fmt(i.suggest)}${i.unit}` : '—'}</td>
                         <td className="py-2.5 text-right font-semibold tabular-nums text-money-500">{i.suggestCost != null ? `${fmt(i.suggestCost)}원` : <span className="text-base-500">단가 없음</span>}</td>
                       </tr>
@@ -311,7 +311,7 @@ export default function Inventory() {
                         <td className="py-2 pr-3 text-base-400">{l.site}</td>
                         <td className="py-2 pr-3 text-base-100">{l.name}{l.undone && <span className="ml-1 text-xs text-base-500">(취소됨)</span>}</td>
                         <td className="whitespace-nowrap py-2 pr-3 text-base-300">{KIND[l.kind] || '변동'}{l.source === 'scan' || l.source === 'scan-manual' ? <span className="ml-1 rounded bg-base-900 px-1.5 py-0.5 text-[10px] text-base-400">스캔</span> : null}</td>
-                        <td className={`py-2 pr-3 text-right font-semibold ${l.delta > 0 ? 'text-blue-600' : l.delta < 0 ? 'text-red-600' : 'text-base-300'}`}>{l.delta == null ? '—' : l.delta > 0 ? `+${fmt(l.delta)}` : fmt(l.delta)}</td>
+                        <td className={`py-2 pr-3 text-right font-semibold ${l.delta > 0 ? 'text-blue-600' : l.delta < 0 ? 'text-amber-600' : 'text-base-300'}`}>{l.delta == null ? '—' : l.delta > 0 ? `+${fmt(l.delta)}` : fmt(l.delta)}</td>
                         <td className="whitespace-nowrap py-2 pr-3 text-right text-base-300">{l.before == null ? '—' : `${fmt(l.before)} → `}{fmt(l.qty)}</td>
                         <td className="py-2 text-base-300">{l.who || '—'}</td>
                       </tr>

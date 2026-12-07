@@ -214,7 +214,7 @@ function JobForm({ initialJob, onSaved, onCancel }) {
       </div>
 
       <div className="mt-2 flex items-center gap-1.5 text-xs text-base-400">
-        <Wallet size={13} className="text-red-500" />
+        <Wallet size={13} className="text-money-500" />
         일용직 총액: <span className="font-semibold text-money-500">{won(total)}</span>
         {multiDay && days > 1 && (
           <span className="text-base-500">

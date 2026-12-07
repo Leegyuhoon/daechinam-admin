@@ -15,8 +15,8 @@ const fmt = (n) => Number(n).toLocaleString('ko-KR')
 const mmdd = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}` }
 
 const STATUS = {
-  out: { label: '품절', cls: 'bg-red-500/10 text-red-600', rank: 0 },
-  order: { label: '발주 필요', cls: 'bg-red-500/10 text-red-600', rank: 1 },
+  out: { label: '품절', cls: 'bg-violet-500/10 text-violet-500', rank: 0 },
+  order: { label: '발주 필요', cls: 'bg-violet-500/10 text-violet-500', rank: 1 },
   soon: { label: '주의', cls: 'bg-amber-500/15 text-amber-600', rank: 2 },
   ok: { label: '충분', cls: 'bg-teal-500/10 text-teal-600', rank: 3 },
   idle: { label: '사용 없음', cls: 'bg-base-800 text-base-400', rank: 4 },
@@ -190,7 +190,7 @@ export default function StockStatus() {
 
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="관리 품목" value={`${scope.length}개`} sub={site === '전체' ? `${sites.length - 1}개 현장` : site} />
-            <Kpi label="발주 필요" value={`${cnt('out') + cnt('order')}개`} sub="품절 또는 14일 안에 소진 예상" tone={cnt('out') + cnt('order') ? 'text-red-600' : undefined} />
+            <Kpi label="발주 필요" value={`${cnt('out') + cnt('order')}개`} sub="품절 또는 14일 안에 소진 예상" tone={cnt('out') + cnt('order') ? 'text-violet-500' : undefined} />
             <Kpi label="주의" value={`${cnt('soon')}개`} sub="15~30일 안에 소진 예상" tone={cnt('soon') ? 'text-amber-600' : undefined} />
             <Kpi label="예상 발주 금액" tone={needCost ? 'text-money-500' : undefined} value={needCost ? `${fmt(needCost)}원` : '—'} sub={needNoPrice ? `30일치 기준 · 단가 없는 ${needNoPrice}개 제외` : '30일치 기준 권장 수량 × 최근 단가'} />
           </div>
@@ -209,7 +209,7 @@ export default function StockStatus() {
                         <td className="py-2.5 pr-3 text-base-100">{i.name}</td>
                         <td className="py-2.5 pr-3 text-base-400">{i.site}</td>
                         <td className="py-2.5 pr-3 text-right font-semibold text-base-200">{fmt(i.qty)}{i.unit}</td>
-                        <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-amber-600' : 'text-red-600'}`}>{daysText(i)}</td>
+                        <td className={`py-2.5 pr-3 ${i.status === 'soon' ? 'text-amber-600' : 'text-violet-500'}`}>{daysText(i)}</td>
                         <td className="py-2.5 pr-3 text-right text-base-200">{i.suggest ? `${fmt(i.suggest)}${i.unit}` : '—'}</td>
                         <td className="py-2.5 text-right font-semibold tabular-nums text-money-500">{i.suggestCost != null ? `${fmt(i.suggestCost)}원` : <span className="text-base-500">단가 없음</span>}</td>
                       </tr>

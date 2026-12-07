@@ -8,6 +8,9 @@
 
 body {
   font-family: 'Pretendard Variable', Pretendard, sans-serif;
+  /* 한글 문장이 단어 중간에서 끊기지 않게 (띄어쓰기 단위로 줄바꿈) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 ::-webkit-scrollbar {
