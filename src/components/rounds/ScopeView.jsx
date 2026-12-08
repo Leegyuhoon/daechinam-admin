@@ -22,7 +22,7 @@ export default function ScopeView({ scope = [], services = [], compact = false }
               {(z.items || []).map((it) => (
                 <li key={it.id || it.task} className="flex items-start justify-between gap-2 text-[12px]">
                   <span className="text-base-300">· {it.task}</span>
-                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] ${FREQ_CLS[it.freq] || 'bg-mist-500/10 text-mist-600'}`}>{it.freq}</span>
+                  {it.freq && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] ${FREQ_CLS[it.freq] || 'bg-mist-500/10 text-mist-600'}`}>{it.freq}</span>}
                 </li>
               ))}
             </ul>

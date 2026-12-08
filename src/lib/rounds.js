@@ -228,7 +228,7 @@ export const hasInspectionDetail = (v) => !!(textLines(v.good).length || textLin
 
 // ── 청소 범위 (구역 · 항목 · 주기) ─────────────────────
 
-export const SCOPE_FREQS = ['매일', '주 3회', '주 2회', '주 1회', '월 2회', '월 1회', '분기 1회', '필요 시']
+export const SCOPE_FREQS = ['매일', '주 5회', '주 3회', '주 2회', '주 1회', '월 2회', '월 1회', '분기 1회', '연 3회', '연 2~3회', '연 2회', '필요 시']
 
 // 빠르게 추가할 수 있는 기본 구역 템플릿 (추가 후 자유롭게 수정)
 export const ZONE_TEMPLATES = {

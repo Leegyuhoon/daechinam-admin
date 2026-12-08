@@ -38,10 +38,12 @@ export default function ScopeEditor({ scope, onChange, otherSites = [] }) {
               {z.items.map((it, ii) => (
                 <div key={it.id} className="flex gap-1">
                   <input className={inputCls + ' !py-1 !text-xs'} value={it.task} onChange={(e) => setItem(zi, ii, { task: e.target.value })} placeholder="청소 항목" />
-                  <select className={inputCls + ' !w-24 shrink-0 !px-1.5 !py-1 !text-xs'} value={it.freq} onChange={(e) => setItem(zi, ii, { freq: e.target.value })}>
+                  <select className={inputCls + ' !w-24 shrink-0 !px-1.5 !py-1 !text-xs'} value={it.freq || ''} onChange={(e) => setItem(zi, ii, { freq: e.target.value })}>
+                    <option value="">주기 없음</option>
                     {SCOPE_FREQS.map((f) => (
                       <option key={f}>{f}</option>
                     ))}
+                    {it.freq && !SCOPE_FREQS.includes(it.freq) && <option>{it.freq}</option>}
                   </select>
                   <button onClick={() => removeItem(zi, ii)} className="shrink-0 px-1 text-base-500 hover:text-red-500">
                     <Trash2 size={12} />
