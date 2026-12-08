@@ -55,12 +55,12 @@ const short = (n) => {
 const pctChange = (cur, prev) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? null : 0)
 
 const STATUS = { requested: '요청', approved: '승인', delivered: '전달완료', declined: '거절' }
-// 색 규칙: 금액 숫자만 붉은색 · 그래프·막대는 그레이 + 블루 포인트 · 늘어남 ▲ 보라 · 줄어듦 ▼ 틸
-// C안: 이번 기간만 블루 포인트, 나머지는 회색
-const BLUE = '#2F6FB3', BLUE_SOFT = '#C3CBD2', GRAY = '#D0D5D9'
+// 색 규칙: 금액 숫자만 붉은색 · 그래프·막대는 그레이 + 세이지 그린 포인트 · 늘어남 ▲ 보라 · 줄어듦 ▼ 파랑
+// F안: 세이지 그린 포인트 + 그레이
+const BLUE = '#4F8A6B', BLUE_SOFT = '#C9D3CD', GRAY = '#CFD7D2'
 const barColor = (_metric, strong = true) => (strong ? BLUE : BLUE_SOFT)
-const UP = 'text-violet-500', DOWN = 'text-teal-500'
-const PALETTE = ['#2F6FB3', '#7C8790', '#5B9BD5', '#AEB6BC', '#1E3A5F', '#C3CBD2', '#9CC3E6', '#E3E7EA']
+const UP = 'text-violet-500', DOWN = 'text-[#2F6FB3]'
+const PALETTE = ['#4F8A6B', '#8C969D', '#7AA88E', '#B9C1C6', '#2F5E46', '#A5C7B3', '#C9D3CD', '#E1E7E3']
 
 /* ───────────── 그래프 (외부 라이브러리 없이 SVG) ───────────── */
 // 화면 폭에 맞춰 그림 크기를 다시 계산 — 휴대폰에서 글씨가 작아지지 않게
@@ -389,8 +389,8 @@ export default function SupplyStats({ embedded = false }) {
               right={<Seg value={bucket} onChange={setBucket} options={[['week', '주별'], ['month', '월별']]} />}>
               <TrendChart data={trend} metric={metric} />
             </Card>
-            <Card title="현장별 순위" sub="파란 막대 이번 기간 · 회색 이전 기간"><RankBars rows={siteRank} metric={metric} unit="개" /></Card>
-            <Card title="품목별 TOP 10" sub="파란 막대 이번 기간 · 회색 이전 기간"><RankBars rows={itemRank} metric={metric} unit="개" /></Card>
+            <Card title="현장별 순위" sub="초록 막대 이번 기간 · 회색 이전 기간"><RankBars rows={siteRank} metric={metric} unit="개" /></Card>
+            <Card title="품목별 TOP 10" sub="초록 막대 이번 기간 · 회색 이전 기간"><RankBars rows={itemRank} metric={metric} unit="개" /></Card>
             <Card title="재고에서 실제로 쓴 양 TOP 10" sub="앱 재고 기록 기준">
               {stockUse.length ? <RankBars rows={stockUse} metric="qty" unit="" /> : <div className="py-10 text-center text-sm text-base-500">이 기간에 줄어든 재고 기록이 없어요</div>}
             </Card>
@@ -430,7 +430,7 @@ export default function SupplyStats({ embedded = false }) {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-base-500">증감은 금액 기준 · <span className="text-violet-500">▲ 늘어남</span> · <span className="text-teal-500">▼ 줄어듦</span></p>
+              <p className="mt-2 text-xs text-base-500">증감은 금액 기준 · <span className="text-violet-500">▲ 늘어남</span> · <span className="text-[#2F6FB3]">▼ 줄어듦</span></p>
             </Card>
 
             <Card className="lg:col-span-2" title={`상세 내역 (${fmt(detail.length)}건)`}
