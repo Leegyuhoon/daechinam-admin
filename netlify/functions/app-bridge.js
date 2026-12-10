@@ -5,8 +5,15 @@ import { getStore } from '@netlify/blobs'
 const KEY = process.env.BRIDGE_KEY
 
 export default async (req) => {
-  if (!KEY || req.headers.get('x-bridge-key') !== KEY) {
-    return Response.json({ error: 'unauthorized' }, { status: 401 })
+  const sent = req.headers.get('x-bridge-key') || ''
+  if (!KEY || sent !== KEY) {
+    // 어느 쪽 문제인지 알 수 있게 이유를 알려줌 (키 값 자체는 알려주지 않고 글자 수만)
+    const reason = !KEY
+      ? '관리자 사이트에 BRIDGE_KEY가 없어요(이름 오타이거나 Functions 범위가 빠졌거나 재배포 전)'
+      : !sent
+        ? '앱이 키를 보내지 않았어요(앱 사이트에 BRIDGE_KEY가 없거나 재배포 전)'
+        : `키가 달라요(관리자 ${KEY.length}자 / 앱 ${sent.length}자)`
+    return Response.json({ error: 'unauthorized', reason }, { status: 401 })
   }
   if (req.method !== 'GET') return new Response('Method Not Allowed', { status: 405 })
   try {
