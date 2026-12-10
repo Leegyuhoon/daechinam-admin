@@ -9,6 +9,37 @@ const STORE_NAME = 'regular-ops'
 const ADMIN_PASSWORD = process.env.CLIENT_REPORT_ADMIN_PASSWORD
 const COLLECTIONS = ['sites', 'visits', 'executions', 'tickets', 'reports', 'issues']
 
+// 직원 앱(대신치워주는남자)과 연결 — 점검을 "완료 처리"하면 부족한 점·조치를 앱의 해당 현장 공지로 자동 전달
+// 두 사이트 모두 환경변수 BRIDGE_KEY(같은 값)가 있어야 동작합니다. 없으면 이 기능만 조용히 꺼집니다.
+const APP_URL = (process.env.APP_URL || 'https://daechinam.netlify.app').replace(/\/$/, '')
+const BRIDGE_KEY = process.env.BRIDGE_KEY
+const lines = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean)
+async function sendInspectionToApp(visit, siteName) {
+  if (!BRIDGE_KEY) return null
+  const lacking = lines(visit.lacking)
+  const actions = lines(visit.improve)
+  if (!lacking.length && !actions.length) return null // 양호한 점·메모는 보내지 않음
+  const hash = JSON.stringify([lacking, actions])
+  if (visit.appNotifiedHash === hash) return null // 이미 같은 내용을 보냈음
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 6000)
+  try {
+    const r = await fetch(`${APP_URL}/api/ops-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-bridge-key': BRIDGE_KEY },
+      body: JSON.stringify({ action: 'inspection', adminSiteId: visit.siteId, siteName, visitId: visit.id, date: visit.date, lacking, actions }),
+      signal: ctrl.signal
+    })
+    const j = await r.json().catch(() => ({}))
+    if (r.ok && j.ok) return { hash, skipped: j.skipped || null, sent: j.sent || 0 }
+  } catch {
+    // 앱이 응답하지 않아도 점검 저장은 그대로 진행
+  } finally {
+    clearTimeout(timer)
+  }
+  return null
+}
+
 // 처음 열 때 한 번만 자동 등록되는 현장 목록 (이후엔 화면에서 수정·추가·삭제)
 const SEED_SITES = [
   '은혜광성교회',
@@ -209,6 +240,17 @@ export default async (req) => {
         else list.push(item)
         return item
       })
+      if (collection === 'visits') {
+        const allSites = await readCol(store, 'sites')
+        for (const item of saved) {
+          if (item.type !== 'inspection' || item.status !== 'done' || item.notifyApp === false) continue
+          const res = await sendInspectionToApp(item, allSites.find((x) => x.id === item.siteId)?.name || '')
+          if (res && !res.skipped) {
+            item.appNotifiedHash = res.hash
+            item.appNotifiedAt = new Date().toISOString()
+          }
+        }
+      }
       await store.setJSON(collection, list)
       const newlyPublished = saved.filter((_, i) => publishFlags[i])
       if (newlyPublished.length) {
