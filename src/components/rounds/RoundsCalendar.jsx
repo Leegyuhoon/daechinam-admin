@@ -89,7 +89,7 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
     const base = { siteId: next.siteId, date: next.date, status: next.status || 'planned' }
     const records = types.map((t) => {
       const keep = !isNew && t === initial.type ? initial : {}
-      if (t === 'inspection') return { ...keep, ...base, type: 'inspection', good: next.good || '', lacking: next.lacking || '', improve: next.improve || '', memo: next.inspMemo || '' }
+      if (t === 'inspection') return { ...keep, ...base, type: 'inspection', good: next.good || '', notifyApp: next.notifyApp !== false, lacking: next.lacking || '', improve: next.improve || '', memo: next.inspMemo || '' }
       if (t === 'service')
         return { ...keep, ...base, type: 'service', serviceId: next.serviceId, serviceName: services.find((x) => x.id === next.serviceId)?.name || next.serviceName || '', memo: next.svcMemo || '' }
       return {
@@ -196,11 +196,15 @@ function VisitModal({ initial, sites, onClose, ops, onWriteReport }) {
         {has('inspection') && (
           <div className="space-y-2.5 rounded-lg border border-base-800 p-3">
             <p className="text-xs font-medium text-base-300">
-              점검 결과 <span className="font-normal text-base-500">— 점검 완료로 저장하면 월간 보고서 "본사 점검 결과"에 칸별로 들어가요. 한 줄에 하나씩 적어 주세요.</span>
+              점검 결과 <span className="font-normal text-base-500">— 점검 완료로 저장하면 월간 보고서에 들어가고, 아래 "앱 공지"를 켜 두면 해당 현장 근무자 앱에 부족한 점·조치만 공지로 올라가요. 한 줄에 하나씩 적어 주세요.</span>
             </p>
-            <ResultBox tone="good" label="양호한 점" value={v.good} onChange={(t) => setV({ ...v, good: t })} placeholder={'예: 화장실·탕비실 청결 상태 양호\n분리수거 정리 잘 되어 있음'} />
             <ResultBox tone="lack" label="부족한 점" value={v.lacking} onChange={(t) => setV({ ...v, lacking: t })} placeholder={'예: 3층 복도 모서리 먼지\n회의실 유리 손자국'} />
             <ResultBox tone="improve" label="개선할 점 · 조치" value={v.improve} onChange={(t) => setV({ ...v, improve: t })} placeholder={'예: 근무자에게 복도 모서리 청소 전달 완료\n유리 세정 주 1회 → 주 2회로 조정'} />
+            <label className="flex items-center gap-2 text-xs text-base-300">
+              <input type="checkbox" checked={v.notifyApp !== false} onChange={(e) => setV({ ...v, notifyApp: e.target.checked })} />
+              점검 완료 시 근무자 앱에 공지로 보내기 (부족한 점 · 조치만)
+              {v.appNotifiedAt && <span className="text-base-500">· 전송됨 {String(v.appNotifiedAt).slice(5, 16).replace('T', ' ')}</span>}
+            </label>
             <Label text="기타 메모 (선택)">
               <textarea rows={2} className={inputCls} value={v.inspMemo || ''} onChange={(e) => setV({ ...v, inspMemo: e.target.value })} placeholder="보고서 특이사항에 한 줄로 들어가요" />
             </Label>
